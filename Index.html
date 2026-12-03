@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tarix testlari – 7-sinf</title>
+<style>
+:root{--bg:#f5f1e8;--card:#fffdf8;--ink:#2b2118;--muted:#756655;--accent:#8a3b12;--line:#e2d8c6;--ok:#1d6b39;--okbg:#e1f2e5;--no:#a12622;--nobg:#fbe4e2}
+@media(prefers-color-scheme:dark){:root{--bg:#171411;--card:#221e19;--ink:#f1e9dc;--muted:#ab9d89;--accent:#e39a66;--line:#3a332a;--ok:#85d49d;--okbg:#1b3324;--no:#ff9d96;--nobg:#3c1f1d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 16px 60px}
+h1{font-family:Georgia,serif;margin:0 0 4px}
+p.sub{color:var(--muted);margin:0 0 20px}
+button{font:inherit;color:inherit;cursor:pointer}
+.card,.topic,.opt{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.topic,.opt{display:block;width:100%;text-align:left;padding:14px 16px;margin:10px 0}
+.topic:hover,.opt:not(:disabled):hover{border-color:var(--accent)}
+.topic small{display:block;color:var(--muted)}
+.card{padding:18px}
+.opt:disabled{cursor:default}
+.opt.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.opt.no{background:var(--nobg);border-color:var(--no);color:var(--no)}
+.btn{background:var(--accent);color:var(--bg);border:0;border-radius:10px;padding:11px 20px;margin:8px 8px 0 0}
+.link{background:none;border:0;color:var(--accent);padding:0;margin-bottom:12px}
+input{display:block;width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin:10px 0}
+.opt.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.timer{position:sticky;top:0;background:var(--bg);padding:8px 0;font-weight:700;font-size:20px}
+.timer.low,.err{color:var(--no)}
+.review{padding:14px 16px;margin:10px 0}
+.review div{margin-top:6px}.good{color:var(--ok)}.bad{color:var(--no)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:8px 0 16px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="data.js"></script>
+<script>
+const app = document.getElementById('app');
+let t, list, i, score, answers, deadline, tick, user = null;
+const LIMIT = 10 * 60 * 1000;
+const shuffle = a => { for (let k = a.length - 1; k > 0; k--) { const j = Math.random() * (k + 1) | 0; [a[k], a[j]] = [a[j], a[k]]; } return a; };
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const best = n => store.get(`best:${user}:${n}`);
+const save = (n, v) => { if (v > Number(best(n) ?? -1)) store.set(`best:${user}:${n}`, v); };
+async function hash(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function auth(register) {
+  const form = el('form', 'card');
+  const field = (type, hint) => { const f = el('input'); f.type = type; f.placeholder = hint; f.required = true; f.setAttribute('aria-label', hint); form.append(f); return f; };
+  const login = field('text', 'Login');
+  const pass = field('password', 'Parol (kamida 4 ta belgi)');
+  pass.minLength = 4;
+  const err = el('p', 'err');
+  const send = el('button', 'btn', register ? 'Ro‘yxatdan o‘tish' : 'Kirish');
+  form.append(err, send);
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const name = login.value.trim().toLowerCase();
+    if (!name) { err.textContent = 'Loginni kiriting.'; return; }
+    const key = 'user:' + name, h = await hash(name + ':' + pass.value);
+    if (register) {
+      if (store.get(key)) { err.textContent = 'Bu login band.'; return; }
+      if (!store.set(key, h)) { err.textContent = 'Brauzer ma’lumot saqlashga ruxsat bermayapti.'; return; }
+    } else if (store.get(key) !== h) { err.textContent = 'Login yoki parol noto‘g‘ri.'; return; }
+    user = name; store.set('session', name); home();
+  };
+  app.replaceChildren(el('h1', '', 'Tarix testlari'), el('p', 'sub', register ? 'Yangi hisob yarating.' : 'Hisobingizga kiring.'), form,
+    el('button', 'link', register ? 'Hisobim bor – kirish' : 'Hisobim yo‘q – ro‘yxatdan o‘tish', () => auth(!register)));
+}
+function logout() { store.del('session'); user = null; auth(false); }
+function el(tag, cls, text, onclick) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  if (onclick) e.onclick = onclick;
+  return e;
+}
+function home() {
+  clearInterval(tick);
+  app.replaceChildren(el('button', 'link', `Chiqish (${user})`, logout), el('h1', '', 'Tarix testlari'), el('p', 'sub', '7-sinf Jahon tarixi. Mavzuni tanlang. Har bir testga 10 daqiqa.'));
+  TOPICS.forEach((tp, n) => {
+    const b = el('button', 'topic', `${n + 1}. ${tp.title}`, () => start(n));
+    const r = best(n);
+    b.append(el('small', '', `${tp.q.length} ta savol · ${tp.pages}` + (r !== null ? ` · eng yaxshi natija: ${r}/${tp.q.length}` : '')));
+    app.append(b);
+  });
+}
+function start(n) {
+  t = n; i = 0;
+  list = shuffle([...TOPICS[n].q]).map(([q, right, ...others]) => ({ q, right, options: shuffle([right, ...others]) }));
+  answers = Array(list.length).fill(null);
+  deadline = Date.now() + LIMIT;
+  clearInterval(tick);
+  tick = setInterval(updateTimer, 250);
+  question();
+}
+function updateTimer() {
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  const e = document.getElementById('timer');
+  if (e) {
+    e.textContent = `⏱ ${String(left / 60 | 0).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+    e.classList.toggle('low', left <= 60);
+  }
+  if (!left) result(true);
+}
+function question() {
+  const { q, options } = list[i];
+  const card = el('div', 'card');
+  const bar = el('div', 'bar'), fill = el('i');
+  fill.style.width = (i / list.length * 100) + '%';
+  bar.append(fill);
+  card.append(el('p', 'sub', `Savol ${i + 1} / ${list.length}`), bar, el('h3', '', q));
+  const next = el('button', 'btn', i + 1 < list.length ? 'Keyingi savol' : 'Testni tugatish', () => {
+    if (Date.now() >= deadline) return result(true);
+    i++; i < list.length ? question() : result(false);
+  });
+  const buttons = options.map(o => el('button', answers[i] === o ? 'opt sel' : 'opt', o, ev => {
+    answers[i] = o;
+    buttons.forEach(b => b.classList.remove('sel'));
+    ev.currentTarget.classList.add('sel');
+  }));
+  card.append(...buttons);
+  if (i > 0) card.append(el('button', 'btn', 'Oldingi', () => { i--; question(); }));
+  card.append(next);
+  const timer = el('div', 'timer'); timer.id = 'timer';
+  app.replaceChildren(el('button', 'link', '← Mavzular (test bekor bo‘ladi)', home), el('p', 'sub', TOPICS[t].title), timer, card);
+  updateTimer();
+  scrollTo(0, 0);
+}
+function result(timeUp) {
+  clearInterval(tick);
+  score = list.filter((x, k) => answers[k] === x.right).length;
+  save(t, score);
+  const card = el('div', 'card');
+  card.append(el('h1', '', `${score} / ${list.length}`), el('p', 'sub', (timeUp ? 'Vaqt tugadi. ' : '') + `${Math.round(score / list.length * 100)}% to‘g‘ri`),
+    el('button', 'btn', 'Qayta ishlash', () => start(t)), el('button', 'btn', 'Mavzular', home));
+  app.replaceChildren(el('p', 'sub', TOPICS[t].title), card, el('h3', '', 'Javoblar'));
+  list.forEach((x, k) => {
+    const c = el('div', 'card review'), ok = answers[k] === x.right;
+    c.append(el('b', '', `${k + 1}. ${x.q}`), el('div', ok ? 'good' : 'bad', `${ok ? '✓' : '✗'} Sizning javobingiz: ${answers[k] ?? 'belgilanmagan'}`));
+    if (!ok) c.append(el('div', 'good', 'To‘g‘ri javob: ' + x.right));
+    app.append(c);
+  });
+  scrollTo(0, 0);
+}
+user = store.get('session');
+user ? home() : auth(true);
+</script>
+</body>
+</html>
