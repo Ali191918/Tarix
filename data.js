@@ -1,7 +1,20 @@
 // Har bir savol: [savol, TO'G'RI javob, xato, xato, xato]. Variantlar saytda aralashtiriladi.
 // Yangi mavzu qo'shish uchun TOPICS ro'yxatiga yangi {title, pages, q:[...]} qo'shing.
-const TOPICS = [
-{title:"German qabilalari va Rim imperiyasi", pages:"6–11-betlar", q:[
+const BOOKS = [
+  { id: "6-qadimgi", grade: 6, title: "Qadimgi dunyo tarixi", topics: [] },
+  { id: "7-jahon", grade: 7, title: "Jahon tarixi", topics: [] },
+  { id: "7-ozbek", grade: 7, title: "O‘zbekiston tarixi", topics: [] },
+  { id: "8-jahon", grade: 8, title: "Jahon tarixi", topics: [] },
+  { id: "8-ozbek", grade: 8, title: "O‘zbekiston tarixi", topics: [] },
+  { id: "9-jahon", grade: 9, title: "Jahon tarixi", topics: [] },
+  { id: "9-ozbek", grade: 9, title: "O‘zbekiston tarixi", topics: [] },
+  { id: "10-jahon", grade: 10, title: "Jahon tarixi", topics: [] },
+  { id: "10-ozbek", grade: 10, title: "O‘zbekiston tarixi", topics: [] },
+  { id: "11-jahon", grade: 11, title: "Jahon tarixi", topics: [] },
+  { id: "11-ozbek", grade: 11, title: "O‘zbekiston tarixi", topics: [] }
+];
+const WORLD7_TOPICS = [
+  {title:"German qabilalari va Rim imperiyasi", pages:"6–11-betlar", q:[
 ["German qabilalari haqidagi “Germaniya” asarining muallifi kim?","Korneliy Tatsit","Yuliy Sezar","Boetsiy","Gerodot"],
 ["Yuliy Sezarning germanlar haqida ma’lumot beruvchi asari qaysi?","“Galliya urushi haqida xotiralar”","“Germaniya”","“Sali haqiqati”","“Alfred haqiqati”"],
 ["Germanlar Reyndan qaysi daryogacha bo‘lgan hududlarda yashagan?","Elba","Dunay","Temza","Sena"],
