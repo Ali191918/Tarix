@@ -1,4 +1,4 @@
-/Har bir savol: [savol, TO'G'RI javob, xato, xato, xato]. Variantlar saytda aralashtiriladi.
+// Har bir savol: [savol, TO'G'RI javob, xato, xato, xato]. Variantlar saytda aralashtiriladi.
 // Yangi mavzu qo'shish uchun TOPICS ro'yxatiga yangi {title, pages, q:[...]} qo'shing.
 const TOPICS = [
 {title:"German qabilalari va Rim imperiyasi", pages:"6–11-betlar", q:[
@@ -111,4 +111,4 @@ const TOPICS = [
 ["Imperator Irakliy I qaysi Eron shohining qo‘shinini mag‘lub etdi?","Xusrav II","Doro III","Shopur I","Yazdigard III"],
 ["Zamonaviy diplomatiya asoslariga qaysi davlat diplomatiyasining ko‘p qoidalari kirgan?","Vizantiya","Franklar davlati","Angliya","Ostgot qirolligi"]
 ]}
-];/ 
+];
