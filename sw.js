@@ -11,3 +11,4 @@ self.addEventListener('fetch', e => {
     return r;
   }).catch(() => caches.match(e.request)));
 });
+BOOKS.find(b => b.id === "7-jahon").topics = WORLD7_TOPICS;
