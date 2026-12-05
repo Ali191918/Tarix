@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tarix testlari – 7-sinf</title>
+<title>Tarix testlari</title>
+<link rel="icon" href="logo.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#8a3b12">
 <style>
 :root{--bg:#f5f1e8;--card:#fffdf8;--ink:#2b2118;--muted:#756655;--accent:#8a3b12;--line:#e2d8c6;--ok:#1d6b39;--okbg:#e1f2e5;--no:#a12622;--nobg:#fbe4e2}
 @media(prefers-color-scheme:dark){:root{--bg:#171411;--card:#221e19;--ink:#f1e9dc;--muted:#ab9d89;--accent:#e39a66;--line:#3a332a;--ok:#85d49d;--okbg:#1b3324;--no:#ff9d96;--nobg:#3c1f1d}}
@@ -31,6 +34,15 @@ input{display:block;width:100%;font:inherit;color:inherit;background:var(--bg);b
 .review div{margin-top:6px}.good{color:var(--ok)}.bad{color:var(--no)}
 .bar{height:6px;background:var(--line);border-radius:3px;margin:8px 0 16px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+
+body{background:var(--bg) url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27240%27%20height%3D%27240%27%20fill%3D%27none%27%20stroke%3D%27%23b8860b%27%20stroke-width%3D%272%27%20opacity%3D%27.17%27%3E%3Cpath%20d%3D%27M20%2030h50M25%2030v-6h40v6M30%2034v46M45%2034v46M60%2034v46M24%2084h42%27/%3E%3Cpath%20d%3D%27M150%20100V60h12v10h10V60h12v10h10V60h12v40zM170%20100V86a6%206%200%200%201%2012%200v14%27/%3E%3Cpath%20d%3D%27M50%20140l25%208v18q-4%2022-25%2030-21-8-25-30v-18zM50%20150v36M38%20164h24%27/%3E%3Cpath%20d%3D%27M140%20170h60q12%200%2012%2012t-12%2012h-60q12-12%200-24zM152%20178h40M152%20186h34%27/%3E%3C/svg%3E");min-height:100vh}
+h1{font-size:2rem;color:var(--accent)}
+.card,.topic,.opt{border-radius:18px;box-shadow:0 6px 18px #0000001a;transition:transform .15s,border-color .15s}
+.topic{border-left:6px solid var(--accent);font-weight:600}
+.topic small{font-weight:400}
+.topic:active,.opt:active,.btn:active{transform:scale(.97)}
+.btn{border-radius:14px;font-weight:600;background:linear-gradient(135deg,var(--accent),#b8860b);color:#fff}
+.logo{display:block;width:88px;height:88px;margin:0 auto 12px}
 </style>
 </head>
 <body>
@@ -72,9 +84,10 @@ function auth(register) {
     } else if (store.get(key) !== h) { err.textContent = 'Login yoki parol noto‘g‘ri.'; return; }
     user = name; store.set('session', name); home();
   };
-  app.replaceChildren(el('h1', '', 'Tarix testlari'), el('p', 'sub', register ? 'Yangi hisob yarating.' : 'Hisobingizga kiring.'), form,
+  app.replaceChildren(logo(), el('h1', '', 'Tarix testlari'), el('p', 'sub', register ? 'Yangi hisob yarating.' : 'Hisobingizga kiring.'), form,
     el('button', 'link', register ? 'Hisobim bor – kirish' : 'Hisobim yo‘q – ro‘yxatdan o‘tish', () => auth(!register)));
 }
+function logo() { const m = el('img', 'logo'); m.src = 'logo.svg'; m.alt = ''; return m; }
 function logout() { store.del('session'); user = null; auth(false); }
 function el(tag, cls, text, onclick) {
   const e = document.createElement(tag);
@@ -85,7 +98,8 @@ function el(tag, cls, text, onclick) {
 }
 function home() {
   clearInterval(tick);
-  app.replaceChildren(el('button', 'link', `Chiqish (${user})`, logout), el('h1', '', 'Tarix testlari'), el('p', 'sub', '7-sinf Jahon tarixi. Mavzuni tanlang. Har bir testga 10 daqiqa.'));
+  app.replaceChildren(el('button', 'link', `Chiqish (${user})`, logout), logo(), el('h1', '', 'Tarix testlari'), el('p', 'sub', '7-sinf Jahon tarixi. Mavzuni tanlang. Har bir testga 10 daqiqa.'));
+  if (typeof TOPICS === 'undefined') { app.append(el('p', 'err', 'Mavzular yuklanmadi: data.js faylini tekshiring.')); return; }
   TOPICS.forEach((tp, n) => {
     const b = el('button', 'topic', `${n + 1}. ${tp.title}`, () => start(n));
     const r = best(n);
@@ -153,6 +167,8 @@ function result(timeUp) {
 }
 user = store.get('session');
 user ? home() : auth(true);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
+
