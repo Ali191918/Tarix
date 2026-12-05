@@ -13,8 +13,8 @@ const BOOKS = [
   { id: "11-jahon", grade: 11, title: "Jahon tarixi", topics: [] },
   { id: "11-ozbek", grade: 11, title: "O‘zbekiston tarixi", topics: [] }
 ];
-const WORLD7_TOPICS = [
-  {title:"German qabilalari va Rim imperiyasi", pages:"6–11-betlar", q:[
+const WORLD7_TOPICS = 
+[ {title:"German qabilalari va Rim imperiyasi", pages:"6–11-betlar", q:[
 ["German qabilalari haqidagi “Germaniya” asarining muallifi kim?","Korneliy Tatsit","Yuliy Sezar","Boetsiy","Gerodot"],
 ["Yuliy Sezarning germanlar haqida ma’lumot beruvchi asari qaysi?","“Galliya urushi haqida xotiralar”","“Germaniya”","“Sali haqiqati”","“Alfred haqiqati”"],
 ["Germanlar Reyndan qaysi daryogacha bo‘lgan hududlarda yashagan?","Elba","Dunay","Temza","Sena"],
