@@ -43,14 +43,22 @@ h1{font-size:2rem;color:var(--accent)}
 .topic:active,.opt:active,.btn:active{transform:scale(.97)}
 .btn{border-radius:14px;font-weight:600;background:linear-gradient(135deg,var(--accent),#b8860b);color:#fff}
 .logo{display:block;width:88px;height:88px;margin:0 auto 12px}
+.center{text-align:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.grade{border:0;border-radius:18px;padding:24px 12px;color:#fff;font-size:22px;font-weight:700;box-shadow:0 6px 18px #0003}
+.grade small{display:block;font-size:14px;font-weight:400}
+.g6{background:#8a3b12}.g7{background:#1f5f8b}.g8{background:#2f6b3a}.g9{background:#6b3f87}.g10{background:#9a5b00}.g11{background:#9b2c3f}
+#install{display:block;width:calc(100% - 32px);max-width:688px;margin:0 auto 24px}
+#install[hidden]{display:none}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<button id="install" class="btn">📲 Ilovani o‘rnatish</button>
 <script src="data.js"></script>
 <script>
 const app = document.getElementById('app');
-let t, list, i, score, answers, deadline, tick, user = null;
+let book, t, list, i, score, answers, deadline, tick, user = null;
 const LIMIT = 10 * 60 * 1000;
 const shuffle = a => { for (let k = a.length - 1; k > 0; k--) { const j = Math.random() * (k + 1) | 0; [a[k], a[j]] = [a[j], a[k]]; } return a; };
 const store = {
@@ -58,8 +66,9 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-const best = n => store.get(`best:${user}:${n}`);
-const save = (n, v) => { if (v > Number(best(n) ?? -1)) store.set(`best:${user}:${n}`, v); };
+const key = (n, b = book) => `best:${user}:${b.id === '7-jahon' ? '' : b.id + ':'}${n}`;
+const best = (n, b) => store.get(key(n, b));
+const save = (n, v) => { if (v > Number(best(n) ?? -1)) store.set(key(n), v); };
 async function hash(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -96,11 +105,34 @@ function el(tag, cls, text, onclick) {
   if (onclick) e.onclick = onclick;
   return e;
 }
+function screen(...nodes) { clearInterval(tick); app.replaceChildren(...nodes); scrollTo(0, 0); }
 function home() {
-  clearInterval(tick);
-  app.replaceChildren(el('button', 'link', `Chiqish (${user})`, logout), logo(), el('h1', '', 'Tarix testlari'), el('p', 'sub', '7-sinf Jahon tarixi. Mavzuni tanlang. Har bir testga 10 daqiqa.'));
-  if (typeof TOPICS === 'undefined') { app.append(el('p', 'err', 'Mavzular yuklanmadi: data.js faylini tekshiring.')); return; }
-  TOPICS.forEach((tp, n) => {
+  if (typeof BOOKS === 'undefined') { screen(el('p', 'err', 'Kitoblar yuklanmadi: data.js faylini tekshiring.')); return; }
+  const done = BOOKS.flatMap(b => b.topics.map((tp, n) => best(n, b) === null ? null : best(n, b) / tp.q.length)).filter(x => x !== null);
+  const hello = el('div', 'card');
+  hello.append(el('h3', '', `Salom, ${user}!`), el('p', 'sub', done.length
+    ? `Ishlangan mavzular: ${done.length} · O‘rtacha eng yaxshi natija: ${Math.round(done.reduce((x, y) => x + y) / done.length * 100)}%`
+    : 'Hali test ishlamadingiz. Sinfni tanlab boshlang.'));
+  const grid = el('div', 'grid');
+  [...new Set(BOOKS.map(b => b.grade))].forEach(g => {
+    const b = el('button', 'grade g' + g, `${g}-sinf`, () => grade(g));
+    b.append(el('small', '', `${BOOKS.filter(x => x.grade === g).length} ta kitob`));
+    grid.append(b);
+  });
+  screen(el('button', 'link', `Chiqish (${user})`, logout), logo(), el('h1', 'center', 'Tarix testlari'), hello, grid);
+}
+function grade(g) {
+  screen(el('button', 'link', '← Sinflar', home), el('h1', '', `${g}-sinf`));
+  BOOKS.filter(b => b.grade === g).forEach(b => {
+    const c = el('button', 'topic', '📘 ' + b.title, () => { book = b; topics(); });
+    c.append(el('small', '', b.topics.length ? `${b.topics.length} ta mavzu` : 'Tez orada'));
+    app.append(c);
+  });
+}
+function topics() {
+  screen(el('button', 'link', '← Kitoblar', () => grade(book.grade)), el('h1', '', book.title), el('p', 'sub', `${book.grade}-sinf · Har bir testga 10 daqiqa.`));
+  if (!book.topics.length) app.append(el('div', 'card', 'Testlar tez orada qo‘shiladi.'));
+  book.topics.forEach((tp, n) => {
     const b = el('button', 'topic', `${n + 1}. ${tp.title}`, () => start(n));
     const r = best(n);
     b.append(el('small', '', `${tp.q.length} ta savol · ${tp.pages}` + (r !== null ? ` · eng yaxshi natija: ${r}/${tp.q.length}` : '')));
@@ -109,7 +141,7 @@ function home() {
 }
 function start(n) {
   t = n; i = 0;
-  list = shuffle([...TOPICS[n].q]).map(([q, right, ...others]) => ({ q, right, options: shuffle([right, ...others]) }));
+  list = shuffle([...book.topics[n].q]).map(([q, right, ...others]) => ({ q, right, options: shuffle([right, ...others]) }));
   answers = Array(list.length).fill(null);
   deadline = Date.now() + LIMIT;
   clearInterval(tick);
@@ -145,7 +177,7 @@ function question() {
   if (i > 0) card.append(el('button', 'btn', 'Oldingi', () => { i--; question(); }));
   card.append(next);
   const timer = el('div', 'timer'); timer.id = 'timer';
-  app.replaceChildren(el('button', 'link', '← Mavzular (test bekor bo‘ladi)', home), el('p', 'sub', TOPICS[t].title), timer, card);
+  app.replaceChildren(el('button', 'link', '← Mavzular (test bekor bo‘ladi)', topics), el('p', 'sub', book.topics[t].title), timer, card);
   updateTimer();
   scrollTo(0, 0);
 }
@@ -155,8 +187,8 @@ function result(timeUp) {
   save(t, score);
   const card = el('div', 'card');
   card.append(el('h1', '', `${score} / ${list.length}`), el('p', 'sub', (timeUp ? 'Vaqt tugadi. ' : '') + `${Math.round(score / list.length * 100)}% to‘g‘ri`),
-    el('button', 'btn', 'Qayta ishlash', () => start(t)), el('button', 'btn', 'Mavzular', home));
-  app.replaceChildren(el('p', 'sub', TOPICS[t].title), card, el('h3', '', 'Javoblar'));
+    el('button', 'btn', 'Qayta ishlash', () => start(t)), el('button', 'btn', 'Mavzular', topics));
+  app.replaceChildren(el('p', 'sub', book.topics[t].title), card, el('h3', '', 'Javoblar'));
   list.forEach((x, k) => {
     const c = el('div', 'card review'), ok = answers[k] === x.right;
     c.append(el('b', '', `${k + 1}. ${x.q}`), el('div', ok ? 'good' : 'bad', `${ok ? '✓' : '✗'} Sizning javobingiz: ${answers[k] ?? 'belgilanmagan'}`));
@@ -165,10 +197,18 @@ function result(timeUp) {
   });
   scrollTo(0, 0);
 }
+const install = document.getElementById('install');
+let prompter = null;
+install.hidden = matchMedia('(display-mode: standalone)').matches;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompter = e; install.hidden = false; });
+addEventListener('appinstalled', () => { install.hidden = true; });
+install.onclick = async () => {
+  if (!prompter) { alert('Chrome menyusidan (⋮) “Ilovani o‘rnatish” yoki “Bosh ekranga qo‘shish” ni tanlang.'); return; }
+  prompter.prompt(); await prompter.userChoice; prompter = null;
+};
 user = store.get('session');
 user ? home() : auth(true);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
-
