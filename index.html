@@ -107,6 +107,21 @@ function el(tag, cls, text, onclick) {
   return e;
 }
 function screen(...nodes) { clearInterval(tick); app.replaceChildren(...nodes); scrollTo(0, 0); }
+let newBooks = [];
+async function checkNewBooks() {
+  try {
+    const ids = BOOKS.filter(b => b.topics.length).map(b => b.id);
+    const old = JSON.parse(localStorage.getItem('seenBooks') || 'null');
+    localStorage.setItem('seenBooks', JSON.stringify(ids));
+    if ('caches' in window) (await caches.open('meta')).put('seen', new Response(JSON.stringify(ids)));
+    if (!old) return;
+    newBooks = BOOKS.filter(b => b.topics.length && !old.includes(b.id));
+    if (newBooks.length && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+      const reg = await navigator.serviceWorker.ready;
+      reg.showNotification('Tarix testlari', { body: 'Yangi kitob qo‘shildi: ' + newBooks.map(b => `${b.grade}-sinf ${b.title}`).join(', '), icon: 'icon-192.png', tag: 'new-book' });
+    }
+  } catch (e) {}
+}
 function home() {
   if (typeof BOOKS === 'undefined') { screen(el('p', 'err', 'Kitoblar yuklanmadi: data.js faylini tekshiring.')); return; }
   const done = BOOKS.flatMap(b => b.topics.map((tp, n) => best(n, b) === null ? null : best(n, b) / tp.q.length)).filter(x => x !== null);
@@ -120,7 +135,11 @@ function home() {
     b.append(el('small', '', `${BOOKS.filter(x => x.grade === g).length} ta kitob`));
     grid.append(b);
   });
-  screen(el('button', 'link', `Chiqish (${user})`, logout), logo(), el('h1', 'center', 'Tarix testlari'), hello, grid);
+  const extra = [];
+  if (newBooks.length) extra.push(el('div', 'card', '🆕 Yangi kitob qo‘shildi: ' + newBooks.map(b => `${b.grade}-sinf ${b.title}`).join(', ')));
+  if ('Notification' in window && Notification.permission === 'default')
+    extra.push(el('button', 'btn', '🔔 Yangi kitoblar haqida bildirishnoma olish', async ev => { await Notification.requestPermission(); ev.currentTarget.remove(); }));
+  screen(el('button', 'link', `Chiqish (${user})`, logout), logo(), el('h1', 'center', 'Tarix testlari'), ...extra, hello, grid);
 }
 function grade(g) {
   screen(el('button', 'link', '← Sinflar', home), el('h1', '', `${g}-sinf`));
@@ -207,8 +226,10 @@ install.onclick = async () => {
   prompter.prompt(); await prompter.userChoice; prompter = null;
 };
 user = store.get('session');
-user ? home() : auth(true);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(async reg => {
+  try { if (reg.periodicSync && (await navigator.permissions.query({ name: 'periodic-background-sync' })).state === 'granted') reg.periodicSync.register('new-books', { minInterval: 12 * 3600 * 1000 }); } catch (e) {}
+});
+(typeof BOOKS !== 'undefined' ? checkNewBooks() : Promise.resolve()).then(() => { user ? home() : auth(true); });
 </script>
 </body>
 </html>
