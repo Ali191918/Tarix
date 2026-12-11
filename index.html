@@ -117,14 +117,16 @@ let newBooks = [];
 async function checkNewBooks() {
   try {
     const ids = BOOKS.filter(b => b.topics.length).map(b => b.id);
+    if (typeof MOCK !== 'undefined') ids.push('mock');
     const old = JSON.parse(localStorage.getItem('seenBooks') || 'null');
     localStorage.setItem('seenBooks', JSON.stringify(ids));
     if ('caches' in window) (await caches.open('meta')).put('seen', new Response(JSON.stringify(ids)));
     if (!old) return;
     newBooks = BOOKS.filter(b => b.topics.length && !old.includes(b.id));
+    if (ids.includes('mock') && !old.includes('mock')) newBooks.push({ id: 'mock', grade: '', title: 'Mock test' });
     if (newBooks.length && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
       const reg = await navigator.serviceWorker.ready;
-      reg.showNotification('Tarix testlari', { body: 'Yangi kitob qo‘shildi: ' + newBooks.map(b => `${b.grade}-sinf ${b.title}`).join(', '), icon: 'icon-192.png', tag: 'new-book' });
+      reg.showNotification('Tarix testlari', { body: 'Yangi kitob qo‘shildi: ' + newBooks.map(b => (b.grade ? `${b.grade}-sinf ${b.title}` : b.title)).join(', '), icon: 'icon-192.png', tag: 'new-book' });
     }
   } catch (e) {}
 }
@@ -143,9 +145,8 @@ function home() {
   });
   const extra = [];
   if (typeof MOCK !== 'undefined') extra.push(el('button', 'topic', '📝 Mock test (1 soat)', mockIntro));
-  if (newBooks.length) extra.push(el('div', 'card', '🆕 Yangi kitob qo‘shildi: ' + newBooks.map(b => `${b.grade}-sinf ${b.title}`).join(', ')));
-  if ('Notification' in window && Notification.permission === 'default')
-    extra.push(el('button', 'btn', '🔔 Yangi kitoblar haqida bildirishnoma olish', async ev => { await Notification.requestPermission(); ev.currentTarget.remove(); }));
+  if (newBooks.length) extra.push(el('div', 'card', '🆕 Yangi kitob qo‘shildi: ' + newBooks.map(b => (b.grade ? `${b.grade}-sinf ${b.title}` : b.title)).join(', ')));
+  if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission(); } catch (e) {}
   screen(el('button', 'link', `Chiqish (${user})`, logout), logo(), el('h1', 'center', 'Tarix testlari'), ...extra, hello, grid);
 }
 function grade(g) {
