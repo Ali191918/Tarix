@@ -48,6 +48,11 @@ h1{font-size:2rem;background:linear-gradient(90deg,var(--accent),var(--accent2))
 .grade{border:0;border-radius:18px;padding:24px 12px;color:#fff;font-size:22px;font-weight:700;box-shadow:0 6px 18px #0003}
 .grade small{display:block;font-size:14px;font-weight:400}
 .grade{background:linear-gradient(135deg,#6d5dfc,#38bdf8)}.g7{background:linear-gradient(135deg,#7c5cff,#38bdf8)}.g8{background:linear-gradient(135deg,#6366f1,#22d3ee)}.g9{background:linear-gradient(135deg,#8b5cf6,#60a5fa)}.g10{background:linear-gradient(135deg,#7c3aed,#06b6d4)}.g11{background:linear-gradient(135deg,#a855f7,#38bdf8)}
+pre.q{white-space:pre-wrap;font:inherit;margin:0 0 12px}
+.mgrid{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:14px 0}
+.mgrid button{padding:8px 0;border-radius:8px;border:1px solid var(--line);background:var(--card)}
+.mgrid .done{background:var(--accent);color:#fff;border-color:var(--accent)}.mgrid .cur{outline:2px solid var(--accent2)}
+textarea{display:block;width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0 14px}
 #install{display:block;width:calc(100% - 32px);max-width:688px;margin:0 auto 24px}
 #install[hidden]{display:none}
 </style>
@@ -56,6 +61,7 @@ h1{font-size:2rem;background:linear-gradient(90deg,var(--accent),var(--accent2))
 <main id="app"></main>
 <button id="install" class="btn">📲 Ilovani o‘rnatish</button>
 <script src="data.js"></script>
+<script src="mock.js"></script>
 <script>
 const app = document.getElementById('app');
 let book, t, list, i, score, answers, deadline, tick, user = null;
@@ -136,6 +142,7 @@ function home() {
     grid.append(b);
   });
   const extra = [];
+  if (typeof MOCK !== 'undefined') extra.push(el('button', 'topic', '📝 Mock test (1 soat)', mockIntro));
   if (newBooks.length) extra.push(el('div', 'card', '🆕 Yangi kitob qo‘shildi: ' + newBooks.map(b => `${b.grade}-sinf ${b.title}`).join(', ')));
   if ('Notification' in window && Notification.permission === 'default')
     extra.push(el('button', 'btn', '🔔 Yangi kitoblar haqida bildirishnoma olish', async ev => { await Notification.requestPermission(); ev.currentTarget.remove(); }));
@@ -214,6 +221,101 @@ function result(timeUp) {
     if (!ok) c.append(el('div', 'good', 'To‘g‘ri javob: ' + x.right));
     app.append(c);
   });
+  scrollTo(0, 0);
+}
+
+// ===== MOCK TEST =====
+let mk;
+const ROMAN = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+const ROMAN_RE = /^(?:M{0,3})(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
+function romanVal(r) { let t = 0; for (let k = 0; k < r.length; k++) { const v = ROMAN[r[k]], n = ROMAN[r[k + 1]]; t += n > v ? -v : v; } return t; }
+const NUMW = { bir: 1, ikki: 2, uch: 3, tort: 4, besh: 5, olti: 6, yetti: 7, sakkiz: 8, toqqiz: 9, on: 10 };
+function norm(s) {
+  s = s.replace(/\b[IVXLCDM]{1,7}\b/g, m => ROMAN_RE.test(m) ? String(romanVal(m)) : m);
+  s = s.toLowerCase().replace(/[‘’ʻʼ`´']/g, '').replace(/[–—−\-]/g, ' ');
+  s = s.replace(/(\d)[ ,.](?=\d{3}\b)/g, '$1').replace(/(\d+)\s*(ming|min)\b/g, (m, n) => n * 1000);
+  s = s.replace(/[^a-z0-9Ѐ-ӿ\s]/g, ' ').split(/\s+/).filter(Boolean).map(w => NUMW[w] ?? w).join(' ');
+  return s;
+}
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, x) => [x, ...Array(b.length).fill(0)]);
+  for (let y = 1; y <= b.length; y++) d[0][y] = y;
+  for (let x = 1; x <= a.length; x++) for (let y = 1; y <= b.length; y++)
+    d[x][y] = Math.min(d[x - 1][y] + 1, d[x][y - 1] + 1, d[x - 1][y - 1] + (a[x - 1] === b[y - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function hasWord(w, toks, joined) {
+  if (/^\d+$/.test(w)) return toks.includes(w);
+  if (w.length > 3 && joined.includes(w)) return true;
+  const tol = w.length <= 4 ? 0 : w.length <= 7 ? 1 : 2;
+  return toks.some(t => Math.abs(t.length - w.length) <= tol && lev(t, w) <= tol);
+}
+function has(ans, kw) { const n = norm(ans), toks = n.split(' ').filter(Boolean); return norm(kw).split(' ').filter(Boolean).every(w => hasWord(w, toks, n)); }
+const writtenOk = (ans, ok) => ok.every(group => group.some(kw => has(ans || '', kw)));
+const L4 = 'ABCDEF';
+function mockIntro() {
+  const wb = MOCK.written.reduce((a, w) => a + w.parts.length, 0);
+  const b = store.get('mockbest:' + user);
+  screen(el('button', 'link', '← Bosh sahifa', home), el('h1', '', 'Mock test'),
+    (() => { const c = el('div', 'card');
+      c.append(el('p', '', `${MOCK.tests.length} ta test va ${wb} ta yozma javob. Umumiy vaqt: ${MOCK.minutes} daqiqa.`),
+        el('p', 'sub', 'Yozma javobda imlo xatosi bo‘lsa ham mantiqan to‘g‘ri javob qabul qilinadi. Rim yoki oddiy raqam yozsangiz ham bo‘ladi (X yoki 10).'),
+        el('p', 'sub', 'Savollar o‘rtasida erkin o‘tishingiz mumkin. Vaqt tugasa, mock o‘zi yakunlanadi.'));
+      if (b) c.append(el('p', 'sub', 'Eng yaxshi natija: ' + b));
+      c.append(el('button', 'btn', 'Boshlash', mockStart)); return c; })());
+}
+function mockStart() {
+  mk = { i: 0, mc: Array(MOCK.tests.length).fill(null), wr: {}, end: Date.now() + MOCK.minutes * 60000,
+    items: [...MOCK.tests.map(t => ({ k: 'mc', t })), ...MOCK.written.map(w => ({ k: 'w', w }))] };
+  clearInterval(tick); tick = setInterval(mockTick, 500);
+  mockView();
+}
+function mockTick() {
+  const left = Math.max(0, Math.ceil((mk.end - Date.now()) / 1000)), e = document.getElementById('mtimer');
+  if (e) { e.textContent = `⏱ ${String(left / 60 | 0).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; e.classList.toggle('low', left <= 300); }
+  if (!left) mockFinish(true);
+}
+const mkDone = it => it.k === 'mc' ? mk.mc[it.t.n - 1] !== null : it.w.parts.some(p => (mk.wr[it.w.n + p.l] || '').trim());
+function mockView() {
+  const it = mk.items[mk.i], card = el('div', 'card');
+  const timer = el('div', 'timer'); timer.id = 'mtimer';
+  if (it.k === 'mc') {
+    const t = it.t, q = el('pre', 'q'); q.textContent = t.q;
+    card.append(el('p', 'sub', `${t.n}-savol · ${t.ball} ball`), q);
+    t.o.forEach((o, x) => card.append(el('button', mk.mc[t.n - 1] === x ? 'opt sel' : 'opt', `${L4[x]}) ${o}`, () => { mk.mc[t.n - 1] = x; mockView(); })));
+  } else {
+    const w = it.w; card.append(el('p', 'sub', `${w.n}-savol · yozma`), el('h3', '', w.title));
+    w.parts.forEach(p => {
+      card.append(el('div', '', `${p.l}) ${p.q} [${p.ball} ball]`));
+      const ta = el('textarea'); ta.rows = 2; ta.value = mk.wr[w.n + p.l] || ''; ta.oninput = () => { mk.wr[w.n + p.l] = ta.value; };
+      card.append(ta);
+    });
+  }
+  const nav = el('div');
+  if (mk.i > 0) nav.append(el('button', 'btn', '← Oldingi', () => { mk.i--; mockView(); }));
+  if (mk.i < mk.items.length - 1) nav.append(el('button', 'btn', 'Keyingi →', () => { mk.i++; mockView(); }));
+  nav.append(el('button', 'btn', 'Yakunlash', () => { if (confirm('Mockni yakunlaysizmi?')) mockFinish(false); }));
+  const grid = el('div', 'mgrid');
+  mk.items.forEach((x, k) => grid.append(el('button', (mkDone(x) ? 'done ' : '') + (k === mk.i ? 'cur' : ''), String(x.k === 'mc' ? x.t.n : x.w.n), () => { mk.i = k; mockView(); })));
+  app.replaceChildren(el('button', 'link', '← Chiqish (mock bekor bo‘ladi)', () => { if (confirm('Mockdan chiqasizmi? Natija saqlanmaydi.')) { clearInterval(tick); home(); } }), timer, card, nav, grid);
+  mockTick(); scrollTo(0, 0);
+}
+function mockFinish(timeUp) {
+  clearInterval(tick);
+  let got = 0, max = 0;
+  const rows = [];
+  MOCK.tests.forEach(t => { max += t.ball; const a = mk.mc[t.n - 1], ok = a === t.a; if (ok) got += t.ball;
+    rows.push({ ok, head: `${t.n}. ${t.q.split('\n')[0]}`, you: a === null ? 'belgilanmagan' : `${L4[a]}) ${t.o[a]}`, right: `${L4[t.a]}) ${t.o[t.a]}` }); });
+  MOCK.written.forEach(w => w.parts.forEach(p => { max += p.ball; const a = (mk.wr[w.n + p.l] || '').trim(), ok = a && writtenOk(a, p.ok); if (ok) got += p.ball;
+    rows.push({ ok, head: `${w.n}${p.l}) ${p.q}`, you: a || 'yozilmagan', right: p.model }); }));
+  const pct = got / max * 100, gr = gradeOf(pct), r = `${got.toFixed(1)} / ${max.toFixed(1)} ball · ${gr}`;
+  const prev = parseFloat(store.get('mockbest:' + user) || '0');
+  if (got > prev) store.set('mockbest:' + user, r);
+  const card = el('div', 'card');
+  card.append(el('h1', '', `${got.toFixed(1)} / ${max.toFixed(1)} · ${gr}`), el('p', 'sub', (timeUp ? 'Vaqt tugadi. ' : '') + `${Math.round(pct)}% to‘g‘ri`),
+    el('button', 'btn', 'Qayta ishlash', mockStart), el('button', 'btn', 'Bosh sahifa', home));
+  app.replaceChildren(card, el('h3', '', 'Javoblar'));
+  rows.forEach(x => { const c = el('div', 'card review'); c.append(el('b', '', x.head), el('div', x.ok ? 'good' : 'bad', `${x.ok ? '✓' : '✗'} Sizning javobingiz: ${x.you}`)); if (!x.ok) c.append(el('div', 'good', 'To‘g‘ri javob: ' + x.right)); app.append(c); });
   scrollTo(0, 0);
 }
 const install = document.getElementById('install');
