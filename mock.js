@@ -1,5 +1,5 @@
 const MOCK = {
-"minutes": 60,
+"minutes": 90,
 "tests": [
 {
 "n": 1,
@@ -11,7 +11,7 @@ const MOCK = {
 "1348-yilda Tug‘luq Temurning ulusning sharqiy qismida hukmdor bo‘lishi",
 "Botuxonning Dashti Qipchoqda yangi davlatga asos solishi"
 ],
-"a": 1
+"a": 2
 },
 {
 "n": 2,
@@ -239,7 +239,7 @@ const MOCK = {
 "I – a, b, e; II – c; III – d, f",
 "I – b, e; II – a, c; III – d, f"
 ],
-"a": 3
+"a": 2
 },
 {
 "n": 21,
@@ -287,7 +287,7 @@ const MOCK = {
 "Oqsoqollar Kengashi",
 "Kengash (kenges)"
 ],
-"a": 3
+"a": 2
 },
 {
 "n": 25,
@@ -444,11 +444,14 @@ const MOCK = {
 "paleasuelos",
 "palasuelos",
 "pelayo",
+"payo",
 "fernando",
-"ernan"
+"ernan",
+"sanches",
+"sanchez"
 ]
 ],
-"model": "Pelayo de Sotomayor va Fernando de Paleasuelos"
+"model": "Payo Sotomayor va Ernan Sanches"
 },
 {
 "l": "b",
@@ -536,12 +539,11 @@ const MOCK = {
 "ball": 1.5,
 "ok": [
 [
-"1836",
 "1837",
 "1838"
 ]
 ],
-"model": "1836–1838-yillarda (taxminiy kalit)"
+"model": "1837–1838-yillarda"
 },
 {
 "l": "b",
@@ -557,7 +559,95 @@ const MOCK = {
 "5000"
 ]
 ],
-"model": "Perovskiy, 5000 kishilik"
+"model": "V. A. Perovskiy, 5 ming kishilik qo‘shin"
+}
+]
+},
+{
+"n": 40,
+"title": "1714-yilda Sirdaryo bo‘yi qoraqalpoqlari yagona davlatga birlashdi.",
+"parts": [
+{
+"l": "a",
+"q": "Bu davlat kim boshchiligida tuzilgan?",
+"ball": 1.1,
+"ok": [
+[
+"eshmuhammad",
+"eshimxon",
+"eshim",
+"eshmuxammad"
+]
+],
+"model": "Eshmuhammad (Eshimxon)"
+},
+{
+"l": "b",
+"q": "Bu davlat qaysi hududlar bilan chegaradosh bo‘lgan (ikkitasini yozing)?",
+"ball": 1.1,
+"min": 2,
+"ok": [
+[
+"sirdaryo",
+"quyi oqim"
+],
+[
+"volga"
+],
+[
+"boshqird"
+],
+[
+"kichik juz"
+]
+],
+"model": "Sirdaryoning quyi oqimi va Volga bo‘ylari (shuningdek, Boshqird ulusi yoki Kichik juz)"
+}
+]
+},
+{
+"n": 41,
+"title": "XIX asr boshida Buxoro amirligining qo‘shnilari bilan munosabatlari.",
+"parts": [
+{
+"l": "a",
+"q": "Buxoro amiri Haydar Xiva va Qo‘qon xonlari ustidan arz qilib kimga xat yo‘llagan?",
+"ball": 1.5,
+"ok": [
+[
+"mahmud",
+"usmonli",
+"sulton"
+]
+],
+"model": "Usmonli sultoni Mahmud II ga"
+},
+{
+"l": "b",
+"q": "Xatda avvaldan Buxoroga bo‘ysunib kelgan deb ko‘rsatilgan hududlardan uchtasini yozing.",
+"ball": 1.7,
+"min": 3,
+"ok": [
+[
+"movarounnahr"
+],
+[
+"marv"
+],
+[
+"balx"
+],
+[
+"xuroson"
+],
+[
+"hisor"
+],
+[
+"shahrisabz"
+]
+],
+"model": "Masalan: Movarounnahr, Marv va Balx"
 }
 ]
 },
@@ -579,7 +669,7 @@ const MOCK = {
 "izabella"
 ]
 ],
-"model": "Fransiya qiroli Filipp IV ning nabirasi (onasi tomonidan) sifatida"
+"model": "Filipp IV ning qizi Izabellaning o‘g‘li, ya’ni ona tomondan nabirasi sifatida"
 },
 {
 "l": "b",
@@ -589,11 +679,12 @@ const MOCK = {
 [
 "salik",
 "solik",
+"sali",
 "salian",
 "salic"
 ]
 ],
-"model": "Salik haqiqati (Solik qonunlari)"
+"model": "«Sali haqiqati» (Salik qonuni)"
 }
 ]
 },
@@ -635,6 +726,38 @@ const MOCK = {
 ]
 },
 {
+"n": 44,
+"title": "XIX asr o‘rtalarida Qo‘qon xonligida hokimiyat uchun kurash.",
+"parts": [
+{
+"l": "a",
+"q": "Xudoyorxonga qarshi chiqqan O‘ratepa hokimi kim edi?",
+"ball": 1.1,
+"ok": [
+[
+"abdugafforbek",
+"abdugaffor",
+"abdugafur"
+]
+],
+"model": "Abdug‘afforbek"
+},
+{
+"l": "b",
+"q": "Toshkentda Xudoyorxonga qarshi chiqqan uning ukasi kim edi?",
+"ball": 1.1,
+"ok": [
+[
+"mallaxon",
+"mallabek",
+"mallaxan"
+]
+],
+"model": "Mallaxon (Mallabek)"
+}
+]
+},
+{
 "n": 45,
 "title": "Yunon-Baqtriya podsholigi.",
 "parts": [
@@ -650,7 +773,7 @@ const MOCK = {
 "ogli"
 ]
 ],
-"model": "Yevtidemga (6-sinf darsligi bo‘yicha)"
+"model": "Yevtidem"
 },
 {
 "l": "b",
@@ -663,7 +786,7 @@ const MOCK = {
 "demetrius"
 ]
 ],
-"model": "Demetriy (Yevtidemning o‘g‘li)"
+"model": "Demetriy"
 }
 ]
 }

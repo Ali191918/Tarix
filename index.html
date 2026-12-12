@@ -41,6 +41,7 @@ h1{font-size:2rem;background:linear-gradient(90deg,var(--accent),var(--accent2))
 .topic{border-left:6px solid var(--accent2);font-weight:600}
 .topic small{font-weight:400}
 .topic:active,.opt:active,.btn:active{transform:scale(.97)}
+.btn.off{background:var(--card);border:1px solid var(--line);color:var(--muted)}
 .btn{border-radius:14px;font-weight:600;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
 .logo{display:block;width:88px;height:88px;margin:0 auto 12px}
 .center{text-align:center}
@@ -64,7 +65,7 @@ textarea{display:block;width:100%;font:inherit;color:inherit;background:var(--bg
 <script src="mock.js"></script>
 <script>
 const app = document.getElementById('app');
-let book, t, list, i, score, answers, deadline, tick, user = null;
+let book, t, list, i, score, answers, deadline, tick, user = null, curTitle, backFn, topicMode = false, lastPool = [];
 const LIMIT = 20 * 1000;
 function gradeOf(p) { return p >= 95 ? 'A+' : p >= 85 ? 'A' : p >= 75 ? 'B+' : p >= 65 ? 'B' : p >= 55 ? 'C+' : 'C'; }
 const shuffle = a => { for (let k = a.length - 1; k > 0; k--) { const j = Math.random() * (k + 1) | 0; [a[k], a[j]] = [a[j], a[k]]; } return a; };
@@ -144,6 +145,21 @@ function home() {
     grid.append(b);
   });
   const extra = [];
+  const nw = Object.values(jget('wrong:' + user, {})).filter(x => x.b !== 'map').length;
+  extra.push(el('button', 'topic', '🎲 Aralash test', mixIntro));
+  if (nw) extra.push(el('button', 'topic', `❌ Xatolar ustida ishlash (${nw})`, wrongStart));
+  extra.push(el('button', 'topic', '🌍 Xarita bilan ishlash', geoIntro));
+  extra.push(el('button', 'topic', '📊 Statistika', stats));
+  const sb = el('input'); sb.placeholder = '🔍 Mavzu qidirish…'; const sr = el('div');
+  sb.oninput = () => {
+    const q = norm(sb.value); sr.replaceChildren(); if (q.length < 2) return;
+    let c = 0;
+    BOOKS.forEach(b => b.topics.forEach((tp, n) => { if (c < 15 && norm(tp.title).includes(q)) { c++;
+      const r = el('button', 'topic', `${n + 1}. ${tp.title}`, () => { book = b; start(n); });
+      r.append(el('small', '', `${b.grade}-sinf · ${b.title}`)); sr.append(r); } }));
+    if (!c) sr.append(el('p', 'sub', 'Hech narsa topilmadi'));
+  };
+  extra.push(sb, sr);
   if (typeof MOCK !== 'undefined') extra.push(el('button', 'topic', '📝 Mock test (1 soat)', mockIntro));
   if (newBooks.length) extra.push(el('div', 'card', '🆕 Yangi kitob qo‘shildi: ' + newBooks.map(b => (b.grade ? `${b.grade}-sinf ${b.title}` : b.title)).join(', ')));
   if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission(); } catch (e) {}
@@ -167,9 +183,14 @@ function topics() {
     app.append(b);
   });
 }
+const jget = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch { return d; } };
 function start(n) {
-  t = n; i = 0;
-  list = shuffle([...book.topics[n].q]).map(([q, right, ...others]) => ({ q, right, options: shuffle([right, ...others]) }));
+  t = n; topicMode = true; curTitle = book.topics[n].title; backFn = topics;
+  run(book.topics[n].q.map(arr => ({ arr, b: book.id, n })));
+}
+function run(pool) {
+  lastPool = pool; i = 0;
+  list = shuffle([...pool]).map(({ arr: [q, right, ...others], b, n }) => ({ q, right, others, b, n, options: shuffle([right, ...others]) }));
   answers = Array(list.length).fill(null);
   clearInterval(tick);
   tick = setInterval(updateTimer, 250);
@@ -204,24 +225,177 @@ function question() {
   card.append(...buttons);
   card.append(next);
   const timer = el('div', 'timer'); timer.id = 'timer';
-  app.replaceChildren(el('button', 'link', '← Mavzular (test bekor bo‘ladi)', topics), el('p', 'sub', book.topics[t].title), timer, card);
+  app.replaceChildren(el('button', 'link', '← Chiqish (test bekor bo‘ladi)', backFn), el('p', 'sub', curTitle), timer, card);
   updateTimer();
   scrollTo(0, 0);
 }
 function result(timeUp) {
   clearInterval(tick);
   score = list.filter((x, k) => answers[k] === x.right).length;
-  save(t, score);
+  if (topicMode) save(t, score);
+  const wrong = jget('wrong:' + user, {});
+  list.forEach((x, k) => { const id = x.b + '|' + x.q; if (answers[k] === x.right) delete wrong[id]; else wrong[id] = { arr: [x.q, x.right, ...x.others], b: x.b, n: x.n }; });
+  store.set('wrong:' + user, JSON.stringify(wrong));
+  const hist = jget('hist:' + user, []);
+  hist.push({ ts: Date.now(), title: curTitle, score, total: list.length, topic: topicMode });
+  store.set('hist:' + user, JSON.stringify(hist.slice(-300)));
   const card = el('div', 'card');
   card.append(el('h1', '', `${score} / ${list.length} · ${gradeOf(score / list.length * 100)}`), el('p', 'sub', `${Math.round(score / list.length * 100)}% to‘g‘ri`),
-    el('button', 'btn', 'Qayta ishlash', () => start(t)), el('button', 'btn', 'Mavzular', topics));
-  app.replaceChildren(el('p', 'sub', book.topics[t].title), card, el('h3', '', 'Javoblar'));
+    el('button', 'btn', 'Qayta ishlash', () => run(lastPool)), el('button', 'btn', 'Orqaga', backFn));
+  app.replaceChildren(el('p', 'sub', curTitle), card, el('h3', '', 'Javoblar'));
   list.forEach((x, k) => {
     const c = el('div', 'card review'), ok = answers[k] === x.right;
     c.append(el('b', '', `${k + 1}. ${x.q}`), el('div', ok ? 'good' : 'bad', `${ok ? '✓' : '✗'} Sizning javobingiz: ${answers[k] ?? 'belgilanmagan'}`));
     if (!ok) c.append(el('div', 'good', 'To‘g‘ri javob: ' + x.right));
     app.append(c);
   });
+  scrollTo(0, 0);
+}
+
+function wrongStart() {
+  const w = Object.values(jget('wrong:' + user, {})).filter(x => x.b !== 'map');
+  if (!w.length) return home();
+  topicMode = false; curTitle = 'Xatolar ustida ishlash'; backFn = home;
+  run(shuffle(w).slice(0, 20));
+}
+let mix = { g: 'all', n: 20 };
+function mixIntro() {
+  const grades = [...new Set(BOOKS.filter(b => b.topics.length).map(b => b.grade))];
+  const row = (opts, cur, set) => { const d = el('div'); opts.forEach(([v, label]) => d.append(el('button', 'btn' + (cur === v ? '' : ' off'), label, () => { set(v); mixIntro(); }))); return d; };
+  const c = el('div', 'card');
+  c.append(el('p', 'sub', 'Qaysi sinflardan:'), row([['all', 'Hammasi'], ...grades.map(g => [g, `${g}-sinf`])], mix.g, v => mix.g = v),
+    el('p', 'sub', 'Savollar soni:'), row([[10, '10'], [20, '20'], [30, '30']], mix.n, v => mix.n = v),
+    el('button', 'btn', 'Boshlash', () => {
+      const pool = BOOKS.filter(b => mix.g === 'all' || b.grade === mix.g).flatMap(b => b.topics.flatMap((tp, n) => tp.q.map(arr => ({ arr, b: b.id, n }))));
+      topicMode = false; curTitle = 'Aralash test'; backFn = home; run(shuffle(pool).slice(0, mix.n));
+    }));
+  screen(el('button', 'link', '← Bosh sahifa', home), el('h1', '', 'Aralash test'), c);
+}
+function stats() {
+  const hist = jget('hist:' + user, []);
+  const c = el('div', 'card');
+  if (!hist.length) c.append(el('p', '', 'Hali natijalar yo‘q. Test ishlang, shundan keyin statistika shu yerda chiqadi.'));
+  else {
+    const avg = Math.round(hist.reduce((a, h) => a + h.score / h.total, 0) / hist.length * 100);
+    c.append(el('p', '', `Jami urinishlar: ${hist.length} · O‘rtacha natija: ${avg}% (${gradeOf(avg)})`));
+  }
+  const by = {};
+  hist.filter(h => h.topic).forEach(h => { (by[h.title] ??= []).push(h.score / h.total * 100); });
+  const weak = Object.entries(by).map(([k, v]) => [k, v.reduce((a, b) => a + b) / v.length, v.length]).sort((a, b) => a[1] - b[1]).slice(0, 5);
+  const nodes = [el('button', 'link', '← Bosh sahifa', home), el('h1', '', 'Statistika'), c];
+  if (weak.length) { const w = el('div', 'card'); w.append(el('h3', '', 'Eng zaif mavzular')); weak.forEach(([k, v, n]) => w.append(el('div', '', `${Math.round(v)}% · ${k} (${n} marta)`))); nodes.push(w); }
+  if (hist.length) {
+    const r = el('div', 'card'); r.append(el('h3', '', 'So‘nggi natijalar'));
+    hist.slice(-10).reverse().forEach(h => { const pc = h.score / h.total * 100, bar = el('div', 'bar'), f = el('i'); f.style.width = pc + '%'; bar.append(f);
+      r.append(el('div', 'sub', `${h.score}/${h.total} · ${gradeOf(pc)} · ${h.title} · ${new Date(h.ts).toLocaleDateString('uz')}`), bar); });
+    nodes.push(r);
+  }
+  screen(...nodes);
+}
+
+// ===== XARITA BILAN ISHLASH =====
+const GEO_URL = 'https://cdn.jsdelivr.net/gh/johan/world.geo.json@master/countries.geo.json';
+const CONT = { O: 'Osiyo', E: 'Yevropa', A: 'Afrika', N: 'Shimoliy Amerika', S: 'Janubiy Amerika', Q: 'Okeaniya' };
+const CCOL = { O: '#f59e0b', E: '#6366f1', A: '#22c55e', N: '#ef4444', S: '#ec4899', Q: '#06b6d4' };
+const CBOX = { O: [25, -11, 150, 56], E: [-25, 34, 45, 72], A: [-20, -36, 55, 38], N: [-170, 5, -50, 75], S: [-82, -57, -33, 14], Q: [110, -48, 180, 2] };
+// ISO3: [qit'a harflari, nomlar (birinchisi asosiy)]
+const GC = {
+  AFG: ['O', 'Afg‘oniston'], ARM: ['O', 'Armaniston'], AZE: ['O', 'Ozarbayjon'], BHR: ['O', 'Bahrayn'], BGD: ['O', 'Bangladesh'], BTN: ['O', 'Butan'], BRN: ['O', 'Bruney'],
+  KHM: ['O', 'Kambodja'], CHN: ['O', 'Xitoy'], CYP: ['O', 'Kipr'], GEO: ['O', 'Gruziya'], IND: ['O', 'Hindiston'], IDN: ['O', 'Indoneziya'], IRN: ['O', 'Eron'], IRQ: ['O', 'Iroq'],
+  ISR: ['O', 'Isroil'], JPN: ['O', 'Yaponiya'], JOR: ['O', 'Iordaniya'], KAZ: ['O', 'Qozog‘iston'], KWT: ['O', 'Quvayt'], KGZ: ['O', 'Qirg‘iziston'], LAO: ['O', 'Laos'], LBN: ['O', 'Livan'],
+  MYS: ['O', 'Malayziya'], MNG: ['O', 'Mo‘g‘uliston'], MMR: ['O', 'Myanma', 'Birma'], NPL: ['O', 'Nepal'], PRK: ['O', 'Shimoliy Koreya', 'KXDR'], OMN: ['O', 'Ummon'], PAK: ['O', 'Pokiston'],
+  PHL: ['O', 'Filippin'], QAT: ['O', 'Qatar'], SAU: ['O', 'Saudiya Arabistoni', 'Saudiya'], KOR: ['O', 'Janubiy Koreya', 'Koreya'], LKA: ['O', 'Shri-Lanka', 'Shri Lanka'], SYR: ['O', 'Suriya'],
+  TJK: ['O', 'Tojikiston'], THA: ['O', 'Tailand'], TLS: ['O', 'Sharqiy Timor', 'Timor-Leste'], TUR: ['O', 'Turkiya'], TKM: ['O', 'Turkmaniston'], ARE: ['O', 'Birlashgan Arab Amirliklari', 'BAA'],
+  UZB: ['O', 'O‘zbekiston'], VNM: ['O', 'Vyetnam'], YEM: ['O', 'Yaman'], TWN: ['O', 'Tayvan'],
+  ALB: ['E', 'Albaniya'], AUT: ['E', 'Avstriya'], BLR: ['E', 'Belarus', 'Belorussiya'], BEL: ['E', 'Belgiya'], BIH: ['E', 'Bosniya va Gertsegovina', 'Bosniya'], BGR: ['E', 'Bolgariya'],
+  HRV: ['E', 'Xorvatiya'], CZE: ['E', 'Chexiya'], DNK: ['E', 'Daniya'], EST: ['E', 'Estoniya'], FIN: ['E', 'Finlyandiya'], FRA: ['E', 'Fransiya'], DEU: ['E', 'Germaniya'], GRC: ['E', 'Gretsiya', 'Yunoniston'],
+  HUN: ['E', 'Vengriya'], ISL: ['E', 'Islandiya'], IRL: ['E', 'Irlandiya'], ITA: ['E', 'Italiya'], LVA: ['E', 'Latviya'], LTU: ['E', 'Litva'], LUX: ['E', 'Lyuksemburg'], MKD: ['E', 'Shimoliy Makedoniya', 'Makedoniya'],
+  MDA: ['E', 'Moldova'], MNE: ['E', 'Chernogoriya'], NLD: ['E', 'Niderlandiya', 'Gollandiya'], NOR: ['E', 'Norvegiya'], POL: ['E', 'Polsha'], PRT: ['E', 'Portugaliya'], ROU: ['E', 'Ruminiya'],
+  RUS: ['EO', 'Rossiya'], SRB: ['E', 'Serbiya'], SVK: ['E', 'Slovakiya'], SVN: ['E', 'Sloveniya'], ESP: ['E', 'Ispaniya'], SWE: ['E', 'Shvetsiya'], CHE: ['E', 'Shveysariya'], UKR: ['E', 'Ukraina'],
+  GBR: ['E', 'Buyuk Britaniya', 'Angliya', 'Britaniya'],
+  DZA: ['A', 'Jazoir'], AGO: ['A', 'Angola'], BEN: ['A', 'Benin'], BWA: ['A', 'Botsvana'], BFA: ['A', 'Burkina-Faso', 'Burkina Faso'], BDI: ['A', 'Burundi'], CMR: ['A', 'Kamerun'],
+  CAF: ['A', 'Markaziy Afrika Respublikasi', 'MAR'], TCD: ['A', 'Chad'], COD: ['A', 'Kongo Demokratik Respublikasi', 'DR Kongo'], COG: ['A', 'Kongo', 'Kongo Respublikasi'],
+  CIV: ['A', 'Kot-d‘Ivuar', 'Kot d‘Ivuar'], DJI: ['A', 'Jibuti'], EGY: ['A', 'Misr'], GNQ: ['A', 'Ekvatorial Gvineya'], ERI: ['A', 'Eritreya'], ETH: ['A', 'Efiopiya'], GAB: ['A', 'Gabon'],
+  GMB: ['A', 'Gambiya'], GHA: ['A', 'Gana'], GIN: ['A', 'Gvineya'], GNB: ['A', 'Gvineya-Bisau', 'Gvineya Bisau'], KEN: ['A', 'Keniya'], LSO: ['A', 'Lesoto'], LBR: ['A', 'Liberiya'], LBY: ['A', 'Liviya'],
+  MDG: ['A', 'Madagaskar'], MWI: ['A', 'Malavi'], MLI: ['A', 'Mali'], MRT: ['A', 'Mavritaniya'], MAR: ['A', 'Marokash'], MOZ: ['A', 'Mozambik'], NAM: ['A', 'Namibiya'], NER: ['A', 'Niger'],
+  NGA: ['A', 'Nigeriya'], RWA: ['A', 'Ruanda'], SEN: ['A', 'Senegal'], SLE: ['A', 'Syerra-Leone', 'Sierra-Leone'], SOM: ['A', 'Somali'], ZAF: ['A', 'Janubiy Afrika Respublikasi', 'JAR'],
+  SSD: ['A', 'Janubiy Sudan'], SDN: ['A', 'Sudan'], SWZ: ['A', 'Esvatini', 'Svazilend'], TZA: ['A', 'Tanzaniya'], TGO: ['A', 'Togo'], TUN: ['A', 'Tunis'], UGA: ['A', 'Uganda'], ZMB: ['A', 'Zambiya'], ZWE: ['A', 'Zimbabve'],
+  CAN: ['N', 'Kanada'], USA: ['N', 'AQSH', 'Amerika Qo‘shma Shtatlari', 'Qo‘shma Shtatlar'], MEX: ['N', 'Meksika'], GTM: ['N', 'Gvatemala'], BLZ: ['N', 'Beliz'], SLV: ['N', 'Salvador'], HND: ['N', 'Gonduras'],
+  NIC: ['N', 'Nikaragua'], CRI: ['N', 'Kosta-Rika', 'Kosta Rika'], PAN: ['N', 'Panama'], CUB: ['N', 'Kuba'], HTI: ['N', 'Gaiti'], DOM: ['N', 'Dominikan Respublikasi'], JAM: ['N', 'Yamayka'], GRL: ['N', 'Grenlandiya'],
+  ARG: ['S', 'Argentina'], BOL: ['S', 'Boliviya'], BRA: ['S', 'Braziliya'], CHL: ['S', 'Chili'], COL: ['S', 'Kolumbiya'], ECU: ['S', 'Ekvador'], GUY: ['S', 'Gayana'], PRY: ['S', 'Paragvay'], PER: ['S', 'Peru'],
+  SUR: ['S', 'Surinam'], URY: ['S', 'Urugvay'], VEN: ['S', 'Venesuela'],
+  AUS: ['Q', 'Avstraliya'], NZL: ['Q', 'Yangi Zelandiya'], PNG: ['Q', 'Papua-Yangi Gvineya', 'Papua Yangi Gvineya'], FJI: ['Q', 'Fiji'], SLB: ['Q', 'Solomon orollari'], VUT: ['Q', 'Vanuatu']
+};
+let GEO = null;
+async function loadGeo() {
+  if (GEO) return GEO;
+  const r = await fetch(GEO_URL); if (!r.ok) throw new Error('geo');
+  const j = await r.json();
+  GEO = j.features.filter(f => GC[f.id]).map(f => {
+    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    let best = null, ba = -1;
+    polys.forEach(pg => { const ring = pg[0], xs = ring.map(q => q[0]), ys = ring.map(q => q[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys); if (w * h > ba) { ba = w * h; best = [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2]; } });
+    return { id: f.id, polys, c: best, area: ba, conts: GC[f.id][0], names: GC[f.id].slice(1) };
+  });
+  return GEO;
+}
+function geoSvg(box, hi, onPick, W = 360) {
+  const [x0, y0, x1, y1] = box, k = Math.cos((y0 + y1) / 2 * Math.PI / 180), H = Math.round(W * (y1 - y0) / ((x1 - x0) * k));
+  const X = lo => (lo - x0) / (x1 - x0) * W, Y = la => (y1 - la) / (y1 - y0) * H, NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, a) => { const e = document.createElementNS(NS, tag); for (const q in a) e.setAttribute(q, a[q]); return e; };
+  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' }); svg.style.cssText = 'background:#0e1838;border:1px solid var(--line);border-radius:12px;margin:8px 0;touch-action:manipulation';
+  GEO.forEach(g => {
+    const inCont = hi ? g.conts.includes(hi.cont) : true;
+    const d = g.polys.map(pg => pg.map(ring => ring.map(([lo, la], n) => (n === 0 ? 'M' : Math.abs(lo - ring[n - 1][0]) > 180 ? 'ZM' : 'L') + `${X(lo).toFixed(1)},${Y(la).toFixed(1)}`).join('') + 'Z').join('')).join('');
+    const isT = hi && hi.id === g.id;
+    const col = isT ? '#facc15' : hi ? (inCont ? '#3b4a8f' : '#1a2350') : CCOL[g.conts[0]];
+    const path = mk('path', { d, fill: col, stroke: '#0e1838', 'stroke-width': .5, 'fill-rule': 'evenodd', opacity: hi && !inCont ? .6 : 1 });
+    if (onPick) { path.style.cursor = 'pointer'; path.onclick = () => onPick(g.conts[0]); }
+    svg.append(path);
+  });
+  if (hi) { const g = GEO.find(x => x.id === hi.id); svg.append(mk('circle', { cx: X(g.c[0]), cy: Y(g.c[1]), r: 11, fill: 'none', stroke: '#facc15', 'stroke-width': 2 })); }
+  return svg;
+}
+let geoQ = null;
+async function geoIntro() {
+  screen(el('button', 'link', '← Bosh sahifa', home), el('h1', '', 'Xarita bilan ishlash'), el('p', 'sub', 'Xarita yuklanmoqda…'));
+  try { await loadGeo(); } catch (e) { screen(el('button', 'link', '← Bosh sahifa', home), el('h1', '', 'Xarita bilan ishlash'), el('div', 'card', 'Xarita yuklanmadi. Internetga ulanib, qayta urinib ko‘ring (xarita bir marta yuklangach, keyin internetsiz ham ishlaydi).')); return; }
+  const c = el('div', 'card');
+  c.append(el('p', 'sub', 'Qit’ani xaritadan yoki tugmalardan tanlang. Xaritada sariq rangda ko‘rsatilgan davlat nomini yozasiz.'), geoSvg([-170, -58, 180, 80], null, geoStart));
+  Object.entries(CONT).forEach(([k, v]) => { const b = el('button', 'btn', v, () => geoStart(k)); b.style.background = CCOL[k]; c.append(b); });
+  screen(el('button', 'link', '← Bosh sahifa', home), el('h1', '', 'Xarita bilan ishlash'), c);
+}
+function geoStart(cont) {
+  const pool = GEO.filter(g => g.conts.includes(cont) && g.area >= 0.7);
+  geoQ = { cont, list: shuffle([...pool]).slice(0, 15), i: 0, score: 0, res: [] };
+  geoAsk();
+}
+function geoAsk(msg) {
+  const q = geoQ, g = q.list[q.i], card = el('div', 'card');
+  const inp = el('input'); inp.placeholder = 'Davlat nomini yozing'; inp.autocomplete = 'off'; inp.autocapitalize = 'words';
+  const check = () => {
+    const a = inp.value.trim(); if (!a) return;
+    const ok = g.names.some(n => { const x = norm(a), y = norm(n), tol = y.length <= 4 ? 0 : y.length <= 8 ? 1 : 2; return lev(x, y) <= tol; });
+    if (ok) q.score++; q.res.push({ g, a, ok }); next(ok);
+  };
+  const next = ok => { q.i++; q.i < q.list.length ? geoAsk({ ok, name: g.names[0] }) : geoEnd(); };
+  inp.onkeydown = ev => { if (ev.key === 'Enter') check(); };
+  card.append(el('p', 'sub', `${CONT[q.cont]} · Savol ${q.i + 1} / ${q.list.length}`));
+  if (msg) card.append(el('p', msg.ok ? 'good' : 'bad', msg.ok ? '✓ To‘g‘ri!' : `✗ To‘g‘ri javob: ${msg.name}`));
+  card.append(el('h3', '', 'Sariq rangdagi davlat qaysi?'), geoSvg(CBOX[q.cont], { id: g.id, cont: q.cont }), inp,
+    el('button', 'btn', 'Tekshirish', check), el('button', 'btn off', 'Bilmayman', () => { q.res.push({ g, a: '', ok: false }); next(false); }));
+  app.replaceChildren(el('button', 'link', '← Chiqish', geoIntro), card);
+  scrollTo(0, 0); setTimeout(() => inp.focus(), 50);
+}
+function geoEnd() {
+  const q = geoQ, pc = q.score / q.list.length * 100, hist = jget('hist:' + user, []);
+  hist.push({ ts: Date.now(), title: 'Xarita: ' + CONT[q.cont], score: q.score, total: q.list.length, topic: false });
+  store.set('hist:' + user, JSON.stringify(hist.slice(-300)));
+  const card = el('div', 'card');
+  card.append(el('h1', '', `${q.score} / ${q.list.length} · ${gradeOf(pc)}`), el('p', 'sub', `${CONT[q.cont]} · ${Math.round(pc)}% to‘g‘ri`),
+    el('button', 'btn', 'Qayta ishlash', () => geoStart(q.cont)), el('button', 'btn', 'Qit’alar', geoIntro));
+  app.replaceChildren(card, el('h3', '', 'Javoblar'));
+  q.res.forEach((r, k) => { const c = el('div', 'card review'); c.append(el('b', '', `${k + 1}. ${r.g.names[0]}`), el('div', r.ok ? 'good' : 'bad', `${r.ok ? '✓' : '✗'} Sizning javobingiz: ${r.a || 'yozilmagan'}`)); app.append(c); });
   scrollTo(0, 0);
 }
 
@@ -252,7 +426,7 @@ function hasWord(w, toks, joined) {
   return toks.some(t => Math.abs(t.length - w.length) <= tol && lev(t, w) <= tol);
 }
 function has(ans, kw) { const n = norm(ans), toks = n.split(' ').filter(Boolean); return norm(kw).split(' ').filter(Boolean).every(w => hasWord(w, toks, n)); }
-const writtenOk = (ans, ok) => ok.every(group => group.some(kw => has(ans || '', kw)));
+const writtenOk = (ans, ok, min) => ok.filter(group => group.some(kw => has(ans || '', kw))).length >= (min || ok.length);
 const L4 = 'ABCDEF';
 function mockIntro() {
   const wb = MOCK.written.reduce((a, w) => a + w.parts.length, 0);
@@ -263,10 +437,11 @@ function mockIntro() {
         el('p', 'sub', 'Yozma javobda imlo xatosi bo‘lsa ham mantiqan to‘g‘ri javob qabul qilinadi. Rim yoki oddiy raqam yozsangiz ham bo‘ladi (X yoki 10).'),
         el('p', 'sub', 'Savollar o‘rtasida erkin o‘tishingiz mumkin. Vaqt tugasa, mock o‘zi yakunlanadi.'));
       if (b) c.append(el('p', 'sub', 'Eng yaxshi natija: ' + b));
-      c.append(el('button', 'btn', 'Boshlash', mockStart)); return c; })());
+      c.append(el('button', 'btn', 'Boshlash', mockStart));
+      return c; })());
 }
 function mockStart() {
-  mk = { i: 0, mc: Array(MOCK.tests.length).fill(null), wr: {}, end: Date.now() + MOCK.minutes * 60000,
+  mk = { i: 0, mc: {}, wr: {}, end: Date.now() + MOCK.minutes * 60000,
     items: [...MOCK.tests.map(t => ({ k: 'mc', t })), ...MOCK.written.map(w => ({ k: 'w', w }))] };
   clearInterval(tick); tick = setInterval(mockTick, 500);
   mockView();
@@ -276,14 +451,14 @@ function mockTick() {
   if (e) { e.textContent = `⏱ ${String(left / 60 | 0).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; e.classList.toggle('low', left <= 300); }
   if (!left) mockFinish(true);
 }
-const mkDone = it => it.k === 'mc' ? mk.mc[it.t.n - 1] !== null : it.w.parts.some(p => (mk.wr[it.w.n + p.l] || '').trim());
+const mkDone = it => it.k === 'mc' ? mk.mc[it.t.n] !== undefined : it.w.parts.some(p => (mk.wr[it.w.n + p.l] || '').trim());
 function mockView() {
   const it = mk.items[mk.i], card = el('div', 'card');
   const timer = el('div', 'timer'); timer.id = 'mtimer';
   if (it.k === 'mc') {
     const t = it.t, q = el('pre', 'q'); q.textContent = t.q;
     card.append(el('p', 'sub', `${t.n}-savol · ${t.ball} ball`), q);
-    t.o.forEach((o, x) => card.append(el('button', mk.mc[t.n - 1] === x ? 'opt sel' : 'opt', `${L4[x]}) ${o}`, () => { mk.mc[t.n - 1] = x; mockView(); })));
+    t.o.forEach((o, x) => card.append(el('button', mk.mc[t.n] === x ? 'opt sel' : 'opt', `${L4[x]}) ${o}`, () => { mk.mc[t.n] = x; mockView(); })));
   } else {
     const w = it.w; card.append(el('p', 'sub', `${w.n}-savol · yozma`), el('h3', '', w.title));
     w.parts.forEach(p => {
@@ -305,9 +480,9 @@ function mockFinish(timeUp) {
   clearInterval(tick);
   let got = 0, max = 0;
   const rows = [];
-  MOCK.tests.forEach(t => { max += t.ball; const a = mk.mc[t.n - 1], ok = a === t.a; if (ok) got += t.ball;
+  MOCK.tests.forEach(t => { max += t.ball; const a = mk.mc[t.n] ?? null, ok = a === t.a; if (ok) got += t.ball;
     rows.push({ ok, head: `${t.n}. ${t.q.split('\n')[0]}`, you: a === null ? 'belgilanmagan' : `${L4[a]}) ${t.o[a]}`, right: `${L4[t.a]}) ${t.o[t.a]}` }); });
-  MOCK.written.forEach(w => w.parts.forEach(p => { max += p.ball; const a = (mk.wr[w.n + p.l] || '').trim(), ok = a && writtenOk(a, p.ok); if (ok) got += p.ball;
+  MOCK.written.forEach(w => w.parts.forEach(p => { max += p.ball; const a = (mk.wr[w.n + p.l] || '').trim(), ok = a && writtenOk(a, p.ok, p.min); if (ok) got += p.ball;
     rows.push({ ok, head: `${w.n}${p.l}) ${p.q}`, you: a || 'yozilmagan', right: p.model }); }));
   const pct = got / max * 100, gr = gradeOf(pct), r = `${got.toFixed(1)} / ${max.toFixed(1)} ball · ${gr}`;
   const prev = parseFloat(store.get('mockbest:' + user) || '0');
