@@ -56,6 +56,23 @@ pre.q{white-space:pre-wrap;font:inherit;margin:0 0 12px}
 textarea{display:block;width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0 14px}
 #install{display:block;width:calc(100% - 32px);max-width:688px;margin:0 auto 24px}
 #install[hidden]{display:none}
+.htop{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.hsub{font-size:14px;color:var(--muted)}.hname{margin:0;font-size:1.7rem}
+.avatar{width:44px;height:44px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--accent);font-weight:700;font-size:18px}
+.hero{display:flex;align-items:center;gap:18px;padding:18px;border-radius:22px;background:linear-gradient(135deg,#2b2f7a,#4a3fb8);margin-bottom:6px}
+.hbig{font-size:18px;font-weight:700}
+.search{border-radius:14px;background:var(--card);margin:14px 0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{border:0;border-radius:18px;padding:16px;min-height:92px;text-align:left;font-size:17px;font-weight:700;color:#fff;display:flex;flex-direction:column;justify-content:flex-end}
+.tile small{font-size:12px;font-weight:400;opacity:.85}
+.t1{background:linear-gradient(135deg,#6d5cff,#8b7bff)}.t2{background:var(--card);border:1px solid var(--line)}
+.sec{font-size:17px;margin:20px 0 0}
+.grid{margin-top:10px}.grade{padding:18px 12px}
+.tabbar{position:fixed;left:0;right:0;bottom:0;height:68px;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:5}
+.tab{position:relative;background:none;border:0;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tab.on{color:var(--accent)}.ti{font-size:20px}
+.badge{position:absolute;top:8px;left:55%;background:var(--no);color:var(--bg);border-radius:9px;font-size:10px;font-style:normal;font-weight:700;padding:0 5px}
+main{padding-bottom:96px}
 </style>
 </head>
 <body>
@@ -134,23 +151,19 @@ async function checkNewBooks() {
 function home() {
   if (typeof BOOKS === 'undefined') { screen(el('p', 'err', 'Kitoblar yuklanmadi: data.js faylini tekshiring.')); return; }
   const done = BOOKS.flatMap(b => b.topics.map((tp, n) => best(n, b) === null ? null : best(n, b) / tp.q.length)).filter(x => x !== null);
-  const hello = el('div', 'card');
-  hello.append(el('h3', '', `Salom, ${user}!`), el('p', 'sub', done.length
-    ? `Ishlangan mavzular: ${done.length} · O‘rtacha eng yaxshi natija: ${Math.round(done.reduce((x, y) => x + y) / done.length * 100)}%`
-    : 'Hali test ishlamadingiz. Sinfni tanlab boshlang.'));
-  const grid = el('div', 'grid');
-  [...new Set(BOOKS.map(b => b.grade))].forEach(g => {
-    const b = el('button', 'grade g' + g, `${g}-sinf`, () => grade(g));
-    b.append(el('small', '', `${BOOKS.filter(x => x.grade === g).length} ta kitob`));
-    grid.append(b);
-  });
-  const extra = [];
+  const avg = done.length ? Math.round(done.reduce((x, y) => x + y) / done.length * 100) : 0;
   const nw = Object.values(jget('wrong:' + user, {})).filter(x => x.b !== 'map').length;
-  extra.push(el('button', 'topic', '🎲 Aralash test', mixIntro));
-  if (nw) extra.push(el('button', 'topic', `❌ Xatolar ustida ishlash (${nw})`, wrongStart));
-  extra.push(el('button', 'topic', '🌍 Xarita bilan ishlash', geoIntro));
-  extra.push(el('button', 'topic', '📊 Statistika', stats));
-  const sb = el('input'); sb.placeholder = '🔍 Mavzu qidirish…'; const sr = el('div');
+  const top = el('div', 'htop');
+  const hi = el('div'); hi.append(el('div', 'hsub', 'Salom,'), el('h1', 'hname', user));
+  top.append(hi, el('button', 'avatar', (user || '?')[0].toUpperCase(), logout));
+  top.lastChild.setAttribute('aria-label', 'Chiqish');
+  const R = 34, C = 2 * Math.PI * R;
+  const ring = el('div', 'hero');
+  ring.innerHTML = `<svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${R}" fill="none" stroke="#ffffff33" stroke-width="9"/><circle cx="42" cy="42" r="${R}" fill="none" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - avg / 100)}" transform="rotate(-90 42 42)"/><text x="42" y="48" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">${avg}%</text></svg>`;
+  const ht = el('div'); ht.append(el('div', 'hsub', 'O‘rtacha natija'),
+    el('div', 'hbig', done.length ? `${done.length} ta mavzu ishlandi` : 'Sinfni tanlab boshlang'));
+  ring.append(ht);
+  const sb = el('input', 'search'); sb.placeholder = 'Mavzu qidirish…'; const sr = el('div');
   sb.oninput = () => {
     const q = norm(sb.value); sr.replaceChildren(); if (q.length < 2) return;
     let c = 0;
@@ -159,11 +172,24 @@ function home() {
       r.append(el('small', '', `${b.grade}-sinf · ${b.title}`)); sr.append(r); } }));
     if (!c) sr.append(el('p', 'sub', 'Hech narsa topilmadi'));
   };
-  extra.push(sb, sr);
-  if (typeof MOCK !== 'undefined') extra.push(el('button', 'topic', '📝 Mock test (1 soat)', mockIntro));
+  const tile = (cls, t, sub, fn) => { const b = el('button', 'tile ' + cls, t, fn); b.append(el('small', '', sub)); return b; };
+  const tiles = el('div', 'tiles');
+  if (typeof MOCK !== 'undefined') tiles.append(tile('t1', 'Mock test', '90 daqiqa', mockIntro));
+  tiles.append(tile('t2', 'Aralash test', 'Hamma mavzudan', mixIntro));
+  const grid = el('div', 'grid');
+  [...new Set(BOOKS.filter(b => b.topics.length).map(b => b.grade))].forEach(g => {
+    const b = el('button', 'grade g' + g, `${g}-sinf`, () => grade(g));
+    b.append(el('small', '', `${BOOKS.filter(x => x.grade === g).length} ta kitob`));
+    grid.append(b);
+  });
+  const extra = [];
   if (newBooks.length) extra.push(el('div', 'card', '🆕 Yangi kitob qo‘shildi: ' + newBooks.map(b => (b.grade ? `${b.grade}-sinf ${b.title}` : b.title)).join(', ')));
   if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission(); } catch (e) {}
-  screen(el('button', 'link', `Chiqish (${user})`, logout), logo(), el('h1', 'center', 'Tarix testlari'), ...extra, hello, grid);
+  const tab = (ic, t, fn, on, badge) => { const b = el('button', 'tab' + (on ? ' on' : ''), '', fn); b.innerHTML = `<span class="ti">${ic}</span>${t}`; if (badge) b.append(el('i', 'badge', String(badge))); return b; };
+  const bar = el('nav', 'tabbar');
+  bar.append(tab('🏠', 'Bosh', home, true), tab('📝', 'Mock', typeof MOCK !== 'undefined' ? mockIntro : home), tab('🌍', 'Xarita', geoIntro),
+    tab('❌', 'Xatolar', nw ? wrongStart : stats, false, nw), tab('📊', 'Natija', stats));
+  screen(top, ring, sb, sr, tiles, ...extra, el('h2', 'sec', 'Sinflar'), grid, bar);
 }
 function grade(g) {
   screen(el('button', 'link', '← Sinflar', home), el('h1', '', `${g}-sinf`));
