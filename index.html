@@ -80,6 +80,7 @@ main{padding-bottom:96px}
 <button id="install" class="btn">📲 Ilovani o‘rnatish</button>
 <script src="data.js"></script>
 <script src="mock.js"></script>
+<script src="mock2.js"></script>
 <script>
 const app = document.getElementById('app');
 let book, t, list, i, score, answers, deadline, tick, user = null, curTitle, backFn, topicMode = false, lastPool = [];
@@ -149,13 +150,13 @@ async function checkUpdate() {
 async function checkNewBooks() {
   try {
     const ids = BOOKS.filter(b => b.topics.length).map(b => b.id);
-    if (typeof MOCK !== 'undefined') ids.push('mock');
+    MOCKS.forEach(m => ids.push(m.id));
     const old = JSON.parse(localStorage.getItem('seenBooks') || 'null');
     localStorage.setItem('seenBooks', JSON.stringify(ids));
     if ('caches' in window) (await caches.open('meta')).put('seen', new Response(JSON.stringify(ids)));
     if (!old) return;
     newBooks = BOOKS.filter(b => b.topics.length && !old.includes(b.id));
-    if (ids.includes('mock') && !old.includes('mock')) newBooks.push({ id: 'mock', grade: '', title: 'Mock test' });
+    MOCKS.forEach(m => { if (!old.includes(m.id)) newBooks.push({ id: m.id, grade: '', title: m.title }); });
     if (newBooks.length && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
       const reg = await navigator.serviceWorker.ready;
       reg.showNotification('Tarix testlari', { body: 'Yangi kitob qo‘shildi: ' + newBooks.map(b => (b.grade ? `${b.grade}-sinf ${b.title}` : b.title)).join(', '), icon: 'icon-192.png', tag: 'new-book' });
@@ -188,7 +189,7 @@ function home() {
   };
   const tile = (cls, t, sub, fn) => { const b = el('button', 'tile ' + cls, t, fn); b.append(el('small', '', sub)); return b; };
   const tiles = el('div', 'tiles');
-  if (typeof MOCK !== 'undefined') tiles.append(tile('t1', 'Mock test', '90 daqiqa', mockIntro));
+  if (MOCKS.length) tiles.append(tile('t1', 'Mock test', MOCKS.length > 1 ? `${MOCKS.length} ta variant` : '90 daqiqa', mockIntro));
   tiles.append(tile('t2', 'Aralash test', 'Hamma mavzudan', mixIntro));
   const grid = el('div', 'grid');
   [...new Set(BOOKS.filter(b => b.topics.length).map(b => b.grade))].forEach(g => {
@@ -202,7 +203,7 @@ function home() {
   if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission(); } catch (e) {}
   const tab = (ic, t, fn, on, badge) => { const b = el('button', 'tab' + (on ? ' on' : ''), '', fn); b.innerHTML = `<span class="ti">${ic}</span>${t}`; if (badge) b.append(el('i', 'badge', String(badge))); return b; };
   const bar = el('nav', 'tabbar');
-  bar.append(tab('🏠', 'Bosh', home, true), tab('📝', 'Mock', typeof MOCK !== 'undefined' ? mockIntro : home), tab('🌍', 'Xarita', geoIntro),
+  bar.append(tab('🏠', 'Bosh', home, true), tab('📝', 'Mock', MOCKS.length ? mockIntro : home), tab('🌍', 'Xarita', geoIntro),
     tab('❌', 'Xatolar', nw ? wrongStart : stats, false, nw), tab('📊', 'Natija', stats));
   screen(top, ring, sb, sr, tiles, ...extra, el('h2', 'sec', 'Sinflar'), grid, bar);
 }
@@ -442,6 +443,10 @@ function geoEnd() {
 
 // ===== MOCK TEST =====
 let mk;
+const MOCKS = [];
+if (typeof MOCK !== 'undefined') MOCKS.push({ id: 'mock', title: 'Mock 1 (VI-variant)', ...MOCK });
+if (typeof MOCK2 !== 'undefined') MOCKS.push(MOCK2);
+let MK = null;
 const ROMAN = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
 const ROMAN_RE = /^(?:M{0,3})(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
 function romanVal(r) { let t = 0; for (let k = 0; k < r.length; k++) { const v = ROMAN[r[k]], n = ROMAN[r[k + 1]]; t += n > v ? -v : v; } return t; }
@@ -470,11 +475,21 @@ function has(ans, kw) { const n = norm(ans), toks = n.split(' ').filter(Boolean)
 const writtenOk = (ans, ok, min) => ok.filter(group => group.some(kw => has(ans || '', kw))).length >= (min || ok.length);
 const L4 = 'ABCDEF';
 function mockIntro() {
-  const wb = MOCK.written.reduce((a, w) => a + w.parts.length, 0);
-  const b = store.get('mockbest:' + user);
-  screen(el('button', 'link', '← Bosh sahifa', home), el('h1', '', 'Mock test'),
+  if (MOCKS.length > 1) {
+    const c = el('div'); MOCKS.forEach(m => { const bt = el('button', 'topic', '📝 ' + m.title, () => mockInfo(m));
+      const bb = store.get('mockbest:' + m.id + ':' + user) || (m.id === 'mock' ? store.get('mockbest:' + user) : null);
+      bt.append(el('small', '', `${m.tests.length} test + ${m.written.length} yozma · ${m.minutes} daqiqa` + (bb ? ' · Eng yaxshi: ' + bb : ''))); c.append(bt); });
+    screen(el('button', 'link', '← Bosh sahifa', home), el('h1', '', 'Mock testlar'), c); return;
+  }
+  mockInfo(MOCKS[0]);
+}
+function mockInfo(m) {
+  MK = m;
+  const wb = MK.written.reduce((a, w) => a + w.parts.length, 0);
+  const b = store.get('mockbest:' + MK.id + ':' + user) || (MK.id === 'mock' ? store.get('mockbest:' + user) : null);
+  screen(el('button', 'link', MOCKS.length > 1 ? '← Mock testlar' : '← Bosh sahifa', MOCKS.length > 1 ? mockIntro : home), el('h1', '', MK.title),
     (() => { const c = el('div', 'card');
-      c.append(el('p', '', `${MOCK.tests.length} ta test va ${wb} ta yozma javob. Umumiy vaqt: ${MOCK.minutes} daqiqa.`),
+      c.append(el('p', '', `${MK.tests.length} ta test va ${wb} ta yozma javob. Umumiy vaqt: ${MK.minutes} daqiqa.`),
         el('p', 'sub', 'Yozma javobda imlo xatosi bo‘lsa ham mantiqan to‘g‘ri javob qabul qilinadi. Rim yoki oddiy raqam yozsangiz ham bo‘ladi (X yoki 10).'),
         el('p', 'sub', 'Savollar o‘rtasida erkin o‘tishingiz mumkin. Vaqt tugasa, mock o‘zi yakunlanadi.'));
       if (b) c.append(el('p', 'sub', 'Eng yaxshi natija: ' + b));
@@ -482,8 +497,8 @@ function mockIntro() {
       return c; })());
 }
 function mockStart() {
-  mk = { i: 0, mc: {}, wr: {}, end: Date.now() + MOCK.minutes * 60000,
-    items: [...MOCK.tests.map(t => ({ k: 'mc', t })), ...MOCK.written.map(w => ({ k: 'w', w }))] };
+  mk = { i: 0, mc: {}, wr: {}, end: Date.now() + MK.minutes * 60000,
+    items: [...MK.tests.map(t => ({ k: 'mc', t })), ...MK.written.map(w => ({ k: 'w', w }))] };
   clearInterval(tick); tick = setInterval(mockTick, 500);
   mockView();
 }
@@ -499,6 +514,7 @@ function mockView() {
   if (it.k === 'mc') {
     const t = it.t, q = el('pre', 'q'); q.textContent = t.q;
     card.append(el('p', 'sub', `${t.n}-savol · ${t.ball} ball`), q);
+    if (t.img) { const im = el('img'); im.src = t.img; im.alt = 'Xarita'; im.style.cssText = 'width:100%;border-radius:12px;margin:8px 0'; card.append(im); }
     t.o.forEach((o, x) => card.append(el('button', mk.mc[t.n] === x ? 'opt sel' : 'opt', `${L4[x]}) ${o}`, () => { mk.mc[t.n] = x; mockView(); })));
   } else {
     const w = it.w; card.append(el('p', 'sub', `${w.n}-savol · yozma`), el('h3', '', w.title));
@@ -521,13 +537,13 @@ function mockFinish(timeUp) {
   clearInterval(tick);
   let got = 0, max = 0;
   const rows = [];
-  MOCK.tests.forEach(t => { max += t.ball; const a = mk.mc[t.n] ?? null, ok = a === t.a; if (ok) got += t.ball;
+  MK.tests.forEach(t => { max += t.ball; const a = mk.mc[t.n] ?? null, ok = a === t.a; if (ok) got += t.ball;
     rows.push({ ok, head: `${t.n}. ${t.q.split('\n')[0]}`, you: a === null ? 'belgilanmagan' : `${L4[a]}) ${t.o[a]}`, right: `${L4[t.a]}) ${t.o[t.a]}` }); });
-  MOCK.written.forEach(w => w.parts.forEach(p => { max += p.ball; const a = (mk.wr[w.n + p.l] || '').trim(), ok = a && writtenOk(a, p.ok, p.min); if (ok) got += p.ball;
+  MK.written.forEach(w => w.parts.forEach(p => { max += p.ball; const a = (mk.wr[w.n + p.l] || '').trim(), ok = a && writtenOk(a, p.ok, p.min); if (ok) got += p.ball;
     rows.push({ ok, head: `${w.n}${p.l}) ${p.q}`, you: a || 'yozilmagan', right: p.model }); }));
   const pct = got / max * 100, gr = gradeOf(pct), r = `${got.toFixed(1)} / ${max.toFixed(1)} ball · ${gr}`;
-  const prev = parseFloat(store.get('mockbest:' + user) || '0');
-  if (got > prev) store.set('mockbest:' + user, r);
+  const prev = parseFloat(store.get('mockbest:' + MK.id + ':' + user) || '0');
+  if (got > prev) store.set('mockbest:' + MK.id + ':' + user, r);
   const card = el('div', 'card');
   card.append(el('h1', '', `${got.toFixed(1)} / ${max.toFixed(1)} · ${gr}`), el('p', 'sub', (timeUp ? 'Vaqt tugadi. ' : '') + `${Math.round(pct)}% to‘g‘ri`),
     el('button', 'btn', 'Qayta ishlash', mockStart), el('button', 'btn', 'Bosh sahifa', home));
