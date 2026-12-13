@@ -1,19 +1,26 @@
 // Avval internetdan oladi, internet bo'lmasa saqlangan nusxani ko'rsatadi.
-const FILES = ['./', 'index.html', 'data.js', 'mock.js', 'logo.svg', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'data.js', 'mock.js', 'logo.svg', 'manifest.json', 'icon-192.png', 'icon-512.png', 'version.json'];
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open('tarix-v19').then(c => c.addAll(FILES)));
+  e.waitUntil(caches.open('tarix-v20').then(c => c.addAll(FILES)));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(fetch(e.request).then(r => {
-    if (r.ok) { const copy = r.clone(); caches.open('tarix-v19').then(c => c.put(e.request, copy)); }
+    if (r.ok) { const copy = r.clone(); caches.open('tarix-v20').then(c => c.put(e.request, copy)); }
     return r;
   }).catch(() => caches.match(e.request)));
 });
 
 // Yangi kitob qo'shilganini fonda tekshirish (Android'da o'rnatilgan ilova uchun, brauzer o'zi belgilagan vaqtda)
+async function checkVer() {
+  const r = await fetch('version.json', { cache: 'no-store' }); if (!r.ok) return;
+  const j = await r.json(), meta = await caches.open('meta'), prev = await meta.match('ver');
+  await meta.put('ver', new Response(j.v));
+  if (prev && (await prev.text()) !== j.v) await self.registration.showNotification('Tarix testlari yangilandi', { body: j.note || 'Ilova yangilandi', icon: 'icon-192.png', tag: 'app-update' });
+}
 async function checkBooks() {
+  try { await checkVer(); } catch (e) {}
   const r = await fetch('data.js', { cache: 'no-store' }); if (!r.ok) return;
   const BOOKS = new Function(await r.text() + ';return BOOKS')();
   const ids = BOOKS.filter(b => b.topics.length).map(b => b.id);

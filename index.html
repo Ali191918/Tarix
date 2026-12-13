@@ -131,7 +131,21 @@ function el(tag, cls, text, onclick) {
   return e;
 }
 function screen(...nodes) { clearInterval(tick); app.replaceChildren(...nodes); scrollTo(0, 0); }
-let newBooks = [];
+let newBooks = [], appUpdate = null;
+async function checkUpdate() {
+  try {
+    const r = await fetch('version.json', { cache: 'no-store' }); if (!r.ok) return;
+    const j = await r.json(), old = localStorage.getItem('appVer');
+    localStorage.setItem('appVer', j.v);
+    if ('caches' in window) (await caches.open('meta')).put('ver', new Response(j.v));
+    if (!old || old === j.v) return;
+    appUpdate = j.note || 'Ilova yangilandi';
+    if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+      const reg = await navigator.serviceWorker.ready;
+      reg.showNotification('Tarix testlari yangilandi', { body: appUpdate, icon: 'icon-192.png', tag: 'app-update' });
+    }
+  } catch (e) {}
+}
 async function checkNewBooks() {
   try {
     const ids = BOOKS.filter(b => b.topics.length).map(b => b.id);
@@ -183,6 +197,7 @@ function home() {
     grid.append(b);
   });
   const extra = [];
+  if (appUpdate) extra.push(el('div', 'card', '✨ Ilova yangilandi: ' + appUpdate));
   if (newBooks.length) extra.push(el('div', 'card', '🆕 Yangi kitob qo‘shildi: ' + newBooks.map(b => (b.grade ? `${b.grade}-sinf ${b.title}` : b.title)).join(', ')));
   if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission(); } catch (e) {}
   const tab = (ic, t, fn, on, badge) => { const b = el('button', 'tab' + (on ? ' on' : ''), '', fn); b.innerHTML = `<span class="ti">${ic}</span>${t}`; if (badge) b.append(el('i', 'badge', String(badge))); return b; };
@@ -533,7 +548,7 @@ user = store.get('session');
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(async reg => {
   try { if (reg.periodicSync && (await navigator.permissions.query({ name: 'periodic-background-sync' })).state === 'granted') reg.periodicSync.register('new-books', { minInterval: 12 * 3600 * 1000 }); } catch (e) {}
 });
-(typeof BOOKS !== 'undefined' ? checkNewBooks() : Promise.resolve()).then(() => { user ? home() : auth(true); });
+Promise.all([checkUpdate(), typeof BOOKS !== 'undefined' ? checkNewBooks() : 0]).then(() => { user ? home() : auth(true); });
 </script>
 </body>
 </html>
