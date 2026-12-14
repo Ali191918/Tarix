@@ -1,13 +1,13 @@
 // Avval internetdan oladi, internet bo'lmasa saqlangan nusxani ko'rsatadi.
-const FILES = ['./', 'index.html', 'data.js', 'mock.js', 'mock2.js', 'logo.svg', 'manifest.json', 'icon-192.png', 'icon-512.png', 'version.json'];
+const FILES = ['./', 'index.html', 'data.js', 'mock.js', 'mock2.js', 'study.js', 'logo.svg', 'manifest.json', 'icon-192.png', 'icon-512.png', 'version.json'];
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open('tarix-v21').then(c => c.addAll(FILES)));
+  e.waitUntil(caches.open('tarix-v22').then(c => c.addAll(FILES)));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(fetch(e.request).then(r => {
-    if (r.ok) { const copy = r.clone(); caches.open('tarix-v21').then(c => c.put(e.request, copy)); }
+    if (r.ok) { const copy = r.clone(); caches.open('tarix-v22').then(c => c.put(e.request, copy)); }
     return r;
   }).catch(() => caches.match(e.request)));
 });
@@ -25,7 +25,7 @@ async function checkBooks() {
   const BOOKS = new Function(await r.text() + ';return BOOKS')();
   const ids = BOOKS.filter(b => b.topics.length).map(b => b.id);
   const mk = await fetch('mock.js', { cache: 'no-store' }); if (mk.ok) ids.push('mock');
-  const mk2 = await fetch('mock2.js', { cache: 'no-store' }); if (mk2.ok) ids.push('mock2');
+  const mk2 = await fetch('mock2.js', 'study.js', { cache: 'no-store' }); if (mk2.ok) ids.push('mock2');
   const meta = await caches.open('meta'), prev = await meta.match('seen');
   await meta.put('seen', new Response(JSON.stringify(ids)));
   if (!prev) return;

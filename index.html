@@ -73,6 +73,7 @@ textarea{display:block;width:100%;font:inherit;color:inherit;background:var(--bg
 .tab.on{color:var(--accent)}.ti{font-size:20px}
 .badge{position:absolute;top:8px;left:55%;background:var(--no);color:var(--bg);border-radius:9px;font-size:10px;font-style:normal;font-weight:700;padding:0 5px}
 main{padding-bottom:96px}
+.sdate{color:var(--accent2);font-size:1.15rem}
 </style>
 </head>
 <body>
@@ -81,6 +82,7 @@ main{padding-bottom:96px}
 <script src="data.js"></script>
 <script src="mock.js"></script>
 <script src="mock2.js"></script>
+<script src="study.js"></script>
 <script>
 const app = document.getElementById('app');
 let book, t, list, i, score, answers, deadline, tick, user = null, curTitle, backFn, topicMode = false, lastPool = [];
@@ -219,11 +221,28 @@ function topics() {
   screen(el('button', 'link', '← Kitoblar', () => grade(book.grade)), el('h1', '', book.title), el('p', 'sub', `${book.grade}-sinf · Har bir savolga 20 soniya.`));
   if (!book.topics.length) app.append(el('div', 'card', 'Testlar tez orada qo‘shiladi.'));
   book.topics.forEach((tp, n) => {
-    const b = el('button', 'topic', `${n + 1}. ${tp.title}`, () => start(n));
+    const b = el('button', 'topic', `${n + 1}. ${tp.title}`, () => topicMenu(n));
     const r = best(n);
     b.append(el('small', '', `${tp.q.length} ta savol · ${tp.pages}` + (r !== null ? ` · eng yaxshi natija: ${r}/${tp.q.length}` : '')));
     app.append(b);
   });
+}
+const hasStudy = n => typeof STUDY !== 'undefined' && STUDY[book.id] && STUDY[book.id][n];
+function topicMenu(n) {
+  if (!hasStudy(n)) { start(n); return; }
+  const tp = book.topics[n], st = STUDY[book.id][n];
+  screen(el('button', 'link', '← Mavzular', topics), el('h1', '', `${n + 1}. ${tp.title}`), el('p', 'sub', tp.pages));
+  const item = (ic, t, sub, fn) => { const b = el('button', 'topic', `${ic} ${t}`, fn); b.append(el('small', '', sub)); app.append(b); };
+  item('📅', 'Muhim sanalar', `${st.d.length} ta`, () => studyView(n, 'd'));
+  item('📖', 'Atamalar', `${st.t.length} ta`, () => studyView(n, 't'));
+  item('📍', 'Muhim joylar', `${st.p.length} ta`, () => studyView(n, 'p'));
+  item('✏️', 'Test', `${tp.q.length} ta savol · 20 soniya`, () => start(n));
+}
+function studyView(n, k) {
+  const name = { d: 'Muhim sanalar', t: 'Atamalar', p: 'Muhim joylar' }[k];
+  screen(el('button', 'link', '← Mavzu', () => topicMenu(n)), el('h1', '', name), el('p', 'sub', `${n + 1}. ${book.topics[n].title}`));
+  STUDY[book.id][n][k].forEach(([a, b]) => { const c = el('div', 'card'); c.append(el('b', k === 'd' ? 'sdate' : '', a), el('div', 'sub', b)); app.append(c); });
+  app.append(el('button', 'btn', 'Testni boshlash', () => start(n)));
 }
 const jget = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch { return d; } };
 function start(n) {
